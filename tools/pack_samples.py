@@ -64,7 +64,7 @@ meta = []
 
 for f in files:
     with wave.open(f, 'rb') as w:
-        nframes = min(w.getnframes(), int(22050 * 16.0))
+        nframes = min(w.getnframes(), int(22050 * 3.0)) if "mir_vocal" in f else w.getnframes()
         raw = w.readframes(nframes)
         pcm = struct.unpack(f"<{nframes}h", raw)
         enc = encode_adpcm(pcm)
