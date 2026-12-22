@@ -16,26 +16,25 @@
 
 /* the pages, one a layer (a button each); SELECT steps through them in this order */
 enum { V_GARDEN, V_PAD, V_BELLS, V_BASS, V_PULSE, V_SPACE, V_SETUP, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Garden", "Pad", "Bells", "Bass", "Pulse", "Space", "Setup"};
+static const char *const VIEW_NAME[NVIEWS] = {"Main", "Deck A", "Deck B", "LFO", "Space", "Stereo", "Setup"};
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO};
-/* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 100, K_CPU, K_NONE };
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
-    {P_TEMPO, P_EVOLVE, P_MOTION, P_DRIFT},
-    {P_PAD, P_SWELL, P_BRIGHT, P_PADTONE},
-    {P_BELLS, P_DENSITY, P_BTONE, P_BOCT},
-    {P_BASS, P_BASSOCT, P_GLIDE, P_FIFTH},
-    {P_PULSE, P_HITS, P_SWING, P_HATS},
-    {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
+    {P_PAD, P_BELLS, P_BASS, P_PULSE},
+    {P_DENSITY, P_EVOLVE, P_PADTONE, P_SWING},
+    {P_BRIGHT, P_SWELL, P_BTONE, P_MOTION},
+    {P_DRIFT, P_HITS, P_GLIDE, P_HATS},
+    {P_ECHO, P_FIFTH, P_REVERB, P_SIZE},
+    {P_PADTONE, P_BASSOCT, P_BOCT, P_TEMPO},
     {P_ROOT, P_TUNE, P_MIDI, K_LEDS},
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
-    {"Tempo", "Evolve", "Motion", "Drift"},
-    {"Level", "Swell", "Bright", "Colour"},
-    {"Level", "Density", "Tone", "Octave"},
-    {"Level", "Octave", "Glide", "Fifth"},
-    {"Level", "Hits", "Swing", "Hats"},
-    {"Echo", "Echo time", "Reverb", "Size"},
+    {"Deck A", "Deck B", "Stretch", "GrainMix"},
+    {"Sample A", "Speed A", "Stereo", "WowFlut"},
+    {"Sample B", "Speed B", "GrainSz", "Scatter"},
+    {"LFO1 Spd", "LFO1 Amt", "LFO2 Spd", "LFO2 Amt"},
+    {"Dirt", "Echo", "Reverb", "Filter"},
+    {"Stereo", "Pitch B", "Octave", "Tempo"},
     {"Root", "Tune", "MIDI out", "Lights"},
 };
 
@@ -755,47 +754,32 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 
 static void draw_ring(void)
 {
-    uint32_t abs_pool = pool_abs(), chord = 0;
-    int i, l;
-    for (i = 0; i < EN_NPAD; i++)
-        chord |= 1u << (en_chord[i] % 12u);
-    for (l = 0; l < EN_NLOOP; l++) {
-        int len = EN_LOOP_LEN[l], s, pos = en_loop_pos[l], g = q16(en_loop_glow[l]);
-        for (s = 0; s < len; s++) {
-            int32_t x, y;
-            polar(CX, CY, (float)LOOP_R[l], s, len, &x, &y);
-            if (en_loop_note[l][s] >= 0)
-                cv_disc(x, y, 2, (s == pos && en_playing) ? mix(K_BELL, K_FROST, g / 2) : mix(K_BELL_T, K_BELL, 12));
-            else
-                cv_rect(x, y, 2, 2, K_LINE);
-        }
-        if (en_playing) {                        /* the playhead */
-            int32_t x, y;
-            polar(CX, CY, (float)LOOP_R[l], pos, len, &x, &y);
-            cv_disc(x, y, 1 + g / 6, mix(K_DIM, K_BELL, g));
-        }
+    char nm_a[12], nm_b[12];
+    en_param_text(P_DENSITY, proj.par[P_DENSITY], nm_a);
+    en_param_text(P_BRIGHT, proj.par[P_BRIGHT], nm_b);
+    /* Left Reel (Deck A) & Right Reel (Deck B) */
+    int32_t r1x = 84, r2x = 156, ry = 76;
+    cv_disc(r1x, ry, 23, K_PAD_T);
+    cv_disc(r1x, ry, 19, K_BG);
+    cv_disc(r1x, ry, 7, en_playing ? K_PAD : K_DIM);
+    cv_disc(r2x, ry, 23, K_BELL_T);
+    cv_disc(r2x, ry, 19, K_BG);
+    cv_disc(r2x, ry, 7, en_frozen ? K_FROST : (en_playing ? K_BELL : K_DIM));
+    /* Tape bridge between reels */
+    cv_rect(r1x, ry - 23, r2x - r1x, 2, K_LINE);
+    cv_rect(r1x, ry + 22, r2x - r1x, 2, K_LINE);
+    /* Rotating spokes */
+    int step = (int)((en_bars >> 1) % 6u);
+    for (int s = 0; s < 3; s++) {
+        int32_t sx, sy;
+        polar(r1x, ry, 13.0f, (step + s * 2) % 6, 6, &sx, &sy);
+        cv_disc(sx, sy, 2, K_TEXT);
+        polar(r2x, ry, 13.0f, (5 - step + s * 2) % 6, 6, &sx, &sy);
+        cv_disc(sx, sy, 2, en_frozen ? K_FROST : K_ACC);
     }
-    for (i = 0; i < 12; i++) {                  /* the scale: C at the top */
-        int32_t x, y;
-        int in = (int)(abs_pool >> i & 1u), ch = (int)(chord >> i & 1u);
-        polar(CX, CY, 24.0f, i, 12, &x, &y);
-        if (i == proj.par[P_ROOT])
-            cv_disc(x, y, 5, K_TEXT);           /* the root: ringed in ink */
-        if (ch)
-            cv_disc(x, y, 4, mix(K_PAD_T, K_PAD, 6 + q16(en_pad_level) * 10 / 16));
-        else if (in)
-            cv_disc(x, y, 3, mix(K_PAD_T, K_PAD, 7));
-        else
-            cv_disc(x, y, 1, K_LINE);
-    }
-    {   /* the chord's name, in the middle */
-        char nm[16];
-        chord_now(nm);
-        if (text_w(&FONT_B, nm) <= 38)
-            text_c(CX, CY - 8, &FONT_B, nm, en_frozen ? K_FROST : K_TEXT);
-        else
-            text_c(CX, CY - 6, &FONT_XS, nm, en_frozen ? K_FROST : K_TEXT);
-    }
+    text_c(CX, 40, &FONT_XS, en_frozen ? "FREEZE" : "GALUN TAPE", en_frozen ? K_FROST : K_ACC);
+    text_c(r1x, 104, &FONT_XS, nm_a, K_TEXT);
+    text_c(r2x, 104, &FONT_XS, nm_b, K_ACC);
 }
 
 static void draw_meters(void)                    /* left: the four layers */
