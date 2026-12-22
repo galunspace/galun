@@ -64,7 +64,7 @@ meta = []
 
 for f in files:
     with wave.open(f, 'rb') as w:
-        nframes = w.getnframes()
+        nframes = min(w.getnframes(), int(22050 * 16.0))
         raw = w.readframes(nframes)
         pcm = struct.unpack(f"<{nframes}h", raw)
         enc = encode_adpcm(pcm)

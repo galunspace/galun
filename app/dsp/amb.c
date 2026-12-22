@@ -98,7 +98,7 @@ static inline float adpcm_next(adpcm_stream_t *st, int s_idx) {
     return st->last_val;
 }
 
-#define RING_LEN 16384u
+#define RING_LEN 4096u
 #define RING_MASK (RING_LEN - 1u)
 #define MAX_GRAINS 6
 typedef struct { float pos, speed, phase, inc, pan; int active; } grain_t;
@@ -116,7 +116,7 @@ static float cho_l[CHORUS_LEN], cho_r[CHORUS_LEN];
 static uint32_t cho_wr = 0;
 static float cho_lfo = 0.0f, lfo1_phase = 0.0f, lfo2_phase = 0.0f, lfo2_sh_val = 0.0f;
 
-#define DELAY_LEN 8192u
+#define DELAY_LEN 4096u
 #define DELAY_MASK (DELAY_LEN - 1u)
 static float dly_l[DELAY_LEN], dly_r[DELAY_LEN];
 static uint32_t dly_wr = 0;
@@ -221,7 +221,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 for (int g = 0; g < MAX_GRAINS; g++) {
                     if (!grains[g].active) {
                         grains[g].active = 1; grains[g].phase = 0.0f; grains[g].inc = 1.0f / (float)grain_len;
-                        float jitter = rand_f() * scatter * 10000.0f + (lfo1 * 0.5f + 0.5f) * lfo1_amt * 8000.0f;
+                        float jitter = rand_f() * scatter * 2200.0f + (lfo1 * 0.5f + 0.5f) * lfo1_amt * 1600.0f;
                         grains[g].pos = (float)((wr_b - 64u) & RING_MASK) - jitter;
                         if (grains[g].pos < 0.0f) grains[g].pos += (float)RING_LEN;
                         float oct = (rand_f() < scatter * 0.35f) ? (rand_f() > 0.5f ? 2.0f : 0.5f) : 1.0f;
@@ -272,7 +272,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             if (lp_cut < 0.02f) lp_cut = 0.02f; if (lp_cut > 0.98f) lp_cut = 0.98f;
             lp_l += lp_cut * (mix_l - lp_l); lp_r += lp_cut * (mix_r - lp_r);
 
-            uint32_t tap1 = (dly_wr - 5512u) & DELAY_MASK, tap2 = (dly_wr - 7919u) & DELAY_MASK;
+            uint32_t tap1 = (dly_wr - 2756u) & DELAY_MASK, tap2 = (dly_wr - 3959u) & DELAY_MASK;
             dly_l[dly_wr] = lp_l + dly_r[tap1] * (0.35f + rev_amt * 0.45f);
             dly_r[dly_wr] = lp_r + dly_l[tap2] * (0.35f + rev_amt * 0.45f);
             dly_wr = (dly_wr + 1u) & DELAY_MASK;
