@@ -187,8 +187,8 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
 
     float key_pitch = pitch_ratio(key_note_offset + P[P_BOCT] * 12) * (1.0f + (float)P[P_TUNE] * 0.001f);
     float deck_b_pitch = key_pitch * pitch_ratio(P[P_BASSOCT]);
-    float step_a = en_frozen ? 0.0f : (0.5f * (spd_a >= 0.0f ? spd_a : -spd_a) * key_pitch);
-    float step_b = en_frozen ? 0.0f : (0.5f * (spd_b >= 0.0f ? spd_b : -spd_b) * deck_b_pitch);
+    float step_a = en_frozen ? 0.0f : (((float)GALUN_META[samp_a].sr / 44100.0f) * (spd_a >= 0.0f ? spd_a : -spd_a) * key_pitch);
+    float step_b = en_frozen ? 0.0f : (((float)GALUN_META[samp_b].sr / 44100.0f) * (spd_b >= 0.0f ? spd_b : -spd_b) * deck_b_pitch);
     float master_g = (float)gain_q12 * (1.0f / 4096.0f) * 8388607.0f;
 
     for (uint32_t i = 0; i < n; i++) {
