@@ -24,7 +24,7 @@ def encode_adpcm(pcm):
         pred = max(-32768, min(32767, pred - vpdiff if sign else pred + vpdiff))
         step_idx = max(0, min(88, step_idx + INDEX_TABLE[delta | sign]))
         nib = (delta | sign) & 0x0F
-        if low_nibble is None: low_nibble = nibble = nib
+        if low_nibble is None: low_nibble = nib
         else: out.append((nib << 4) | low_nibble); low_nibble = None
     if low_nibble is not None: out.append(low_nibble)
     return bytes(out)
@@ -41,15 +41,15 @@ for f in files:
         fname = os.path.basename(f).lower()
         if "beat" in fname:
             sr = 16000
-            ratio = 22050.0 / 16000.0
-            new_len = int(nframes / ratio)
-            pcm = [pcm_orig[min(nframes - 1, int(i * ratio))] for i in range(new_len)]
         elif "mir_vocal" in fname:
             sr = 22050
-            pcm = pcm_orig[:int(22050 * 3.0)]
+            pcm_orig = pcm_orig[:int(22050 * 2.0)]
+            nframes = len(pcm_orig)
         else:
-            sr = 22050
-            pcm = pcm_orig
+            sr = 19000
+        ratio = 22050.0 / float(sr)
+        new_len = int(nframes / ratio)
+        pcm = [pcm_orig[min(nframes - 1, int(i * ratio))] for i in range(new_len)]
         enc = encode_adpcm(pcm)
         offset = len(all_bytes)
         all_bytes.extend(enc)
@@ -71,4 +71,4 @@ with open("app/dsp/galun_samples.h", "w") as out:
         out.write(f"    {chunk},\n")
     out.write("};\n")
 
-print(f"Total packed size: {len(all_bytes) / 1024:.1f} KB")
+print(f"Total packed size: {len(all_bytes) / 1024:.1f} KB (target < 445 KB)")
