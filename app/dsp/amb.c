@@ -97,6 +97,7 @@ static inline float adpcm_next(adpcm_stream_t *st, int s_idx) {
     st->last_val = (float)st->pred * (1.0f / 32768.0f);
     return st->last_val;
 }
+
 #define RING_LEN 16384u
 #define RING_MASK (RING_LEN - 1u)
 #define MAX_GRAINS 6
