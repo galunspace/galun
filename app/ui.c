@@ -287,7 +287,7 @@ static void set_piece(int i)                    /* the piece playing kept as it 
     project_apply();
     en_seed(plat_ms());
     en_regrow();
-    say_as("PIECE", piece_name(proj.piece), 0);
+    say_as("PIECE", "GALUN", 0);
     sp_piece();                                  /* a screen reader: the piece with its key and tempo */
     mark_dirty();
 }
@@ -461,7 +461,7 @@ static void input(void)
         project_piece_reset();
         project_apply();
         en_regrow();
-        say("RESET", piece_name(proj.piece));
+        say("RESET", "GALUN");
         mark_dirty();
     }
     for (i = 0; i < 4; i++)
@@ -728,9 +728,9 @@ static void draw_header(void)
             for (j = 0; j < 5; j++)
                 cv_rect(x + 2 + j, 9 + j, 1, 11 - 2 * j, K_DIM);
         }
-        w = text_w(&FONT_B, piece_name(proj.piece)) + 12;   /* the piece, in a coral tag */
+        w = text_w(&FONT_B, "GALUN") + 12;   /* the piece, in a coral tag */
         cv_round(4, 4, w, 20, 6, K_TEXT);
-        cv_text(10, 6, &FONT_B, piece_name(proj.piece), K_BG);
+        cv_text(10, 6, &FONT_B, "GALUN", K_BG);
         w += 10;                                  /* the root, then the mode, where they clear the right side */
         if (w + text_w(&FONT_XS, EN_NOTE_NAME[proj.par[P_ROOT]]) + 4 <= x) {
             w = cv_text(w, 8, &FONT_XS, EN_NOTE_NAME[proj.par[P_ROOT]], K_TEXT);
@@ -767,8 +767,8 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 
 static void draw_ring(void){
 int trk=galun_get_trk(),smp=galun_trk_sample(trk),eng=galun_trk_engine(trk),ph=(int)(en_bars>>1),bob=(en_playing&&!en_frozen)?((ph>>1)&1):0;
-int32_t hx=12,hy=48+bob;uint16_t col=(eng==0)?K_ACC:(eng==1?K_FROST:(eng==2?K_PAD:(eng==3?K_PULSE:K_BASS)));
-cv_round(hx+3,hy+2,18,22,7,col);cv_round(hx+5,hy+4,14,18,5,K_BG);cv_rect(hx+1,hy+7,3,9,K_TEXT);cv_rect(hx+20,hy+7,3,9,K_TEXT);cv_rect(hx+8,hy+9,2,2,K_TEXT);cv_rect(hx+14,hy+9,2,2,K_TEXT);
+int32_t hx=8,hy=42+bob;uint16_t col=(eng==0)?K_ACC:(eng==1?K_FROST:(eng==2?K_PAD:(eng==3?K_PULSE:K_BASS)));
+cv_round(hx+4,hy+2,26,32,9,col);cv_round(hx+7,hy+5,20,26,6,K_BG);cv_rect(hx+1,hy+10,4,13,K_TEXT);cv_rect(hx+29,hy+10,4,13,K_TEXT);cv_rect(hx+11,hy+13,3,3,K_TEXT);cv_rect(hx+20,hy+13,3,3,K_TEXT);
 int op=(en_playing&&en_pad_level>0.03f)?((ph&1)?4:2):1;
 if(eng==2)cv_round(hx+9,hy+14,6,3+op,2,K_PAD);else if(eng==0){cv_round(hx+10,hy+14,4,2+op,2,K_ACC);cv_rect(hx+4+(ph%15),hy+27,2,2,K_ACC);}else if(eng==1){cv_rect(hx+8,hy+15,8,2,K_FROST);cv_rect(hx+9,hy+26,6,6+op,K_FROST_T);}else cv_rect(hx+8+((ph&2)?2:0),hy+15,8,2+(op>>1),col);
 for(int t=0;t<4;t++){int32_t bx=54+t*34;int act=(t==trk),mut=galun_trk_mute(t);cv_round(bx,34,30,14,4,act?K_ACC:(mut?K_PANEL:K_BELL_T));char l[3]={'T',(char)('1'+t),0};text_c(bx+15,36,&FONT_XS,l,act?K_BG:(mut?K_DIM:K_TEXT));}
@@ -908,8 +908,8 @@ static void draw_main(void)
             cv_round(232 - w, 8, f < 6 ? 6 : f, 6, 3, K_PAD);
     }
     draw_ring();
-    draw_meters();
-    draw_pulse();
+    /* clean */
+    /* clean */
     cv_blit(0, MAIN_Y);
 }
 
@@ -952,7 +952,7 @@ static void draw_knobs(void)
             cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
         knob_range(k, &lo, &hi);
         v = knob_get(k);
-        caps(t, KNOB_LABEL[ui.view][i], sizeof t);
+        caps(t, (ui.view == V_GARDEN ? (galun_trk_engine(galun_get_trk()) == 0 ? ((const char*[]){"POS","SIZE","DENS","SPRAY"})[i] : (galun_trk_engine(galun_get_trk()) == 1 ? ((const char*[]){"POS","TIME","SMTH","SHIM"})[i] : (galun_trk_engine(galun_get_trk()) == 2 ? ((const char*[]){"STRT","LEN","SPD","WOW"})[i] : ((const char*[]){"SLCE","PROB","DEC","STUT"})[i]))) : KNOB_LABEL[ui.view][i]), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
         if (k != K_CPU && hi - lo < 6) {         /* a switch: its positions as pips */
             int n = hi - lo + 1, j, pw = n > 4 ? 6 : 9, gap = 3, w0 = n * (pw + gap) - gap;
@@ -1111,7 +1111,7 @@ static void sp_page(int all)
     if (!all)
         return;
     sp_cat(". Piece ");
-    sp_cat(piece_name(proj.piece));
+    sp_cat("GALUN");
     sp_cat(", ");
     sp_cat(EN_NOTE_NAME[proj.par[P_ROOT]]);
     sp_cat(" ");
@@ -1194,7 +1194,7 @@ static void sp_piece_text(void)                /* "PIECE Departures, C# Ionian, 
     sp_n = 0;
     sp_buf[0] = 0;
     sp_cat("PIECE ");
-    sp_cat(piece_name(proj.piece));
+    sp_cat("GALUN");
     sp_cat(", ");
     sp_cat(EN_NOTE_NAME[proj.par[P_ROOT]]);
     sp_cat(" ");

@@ -215,12 +215,12 @@ void en_init(void) {
     for (int t = 0; t < NTRK; t++) {
         T[t].sample = (uint8_t)(t % GALUN_NUM_SAMPLES);
         T[t].engine = (t == 0) ? 2u : (t == 1 ? 0u : (t == 2 ? 1u : 3u));
-        T[t].sync = (t == 0) ? 0u : 2u;
+        T[t].sync = 2u;
         T[t].mute = (t == 0) ? 0u : 1u;
         T[t].scan = 50;
         T[t].pitch_semi = 0; T[t].pitch_cents = 0; T[t].pan = 0;
         T[t].vol = 90;
-        T[t].k[0] = 0; T[t].k[1] = 100; T[t].k[2] = 75; T[t].k[3] = 0;
+        T[t].k[0] = 0; T[t].k[1] = 100; T[t].k[2] = 50; T[t].k[3] = 0;
         T[t].env[0] = 2; T[t].env[1] = 40; T[t].env[2] = 100; T[t].env[3] = 20;
         T[t].lfo_spd = 25; T[t].lfo_amt = 0;
         T[t].seq_len = 0; T[t].seq_step = 0; T[t].seq_on = 0; T[t].arp_on = 0;
@@ -370,8 +370,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 lfo_v *= (float)tr->lfo_amt * 0.01f;
             }
 
-            if (tr->sync == 0 && bar_trig) tr->pos = (float)tr->k[0] * 0.01f * (float)m->num_samples;
-            else if (tr->sync == 1 && beat_trig) tr->pos = (float)tr->k[0] * 0.01f * (float)m->num_samples;
+            /* Smooth continuous loop without forced jump */
 
             float sig_l = 0.0f, sig_r = 0.0f;
             float scan_norm = en_frozen ? 0.0f : ((float)tr->scan * 0.02f);
@@ -384,7 +383,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 if (end_s > (float)m->num_samples) end_s = (float)m->num_samples;
                 if (end_s <= start_s + 16.0f) end_s = start_s + 16.0f;
 
-                float spd = ((float)tr->k[2] - 50.0f) * 0.04f;
+                float spd = ((float)tr->k[2] - 25.0f) * 0.04f;
                 if (en_frozen) spd = 0.0f;
                 float wow = (float)tr->k[3] * 0.0002f * fm_sinf(tr->lfo_phase * 18.0f);
                 tr->pos += sr_ratio * sync_mult * pitch_mult * (spd + wow + lfo_v * 0.3f);
