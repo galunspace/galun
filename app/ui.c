@@ -1,3 +1,4 @@
+#include "galun_samples.h"
 extern int galun_get_trk(void);extern void galun_set_trk(int);extern const char *galun_trk_eng_name(int);extern const char *galun_trk_smp_name(int);extern const char *galun_trk_sync_name(int);extern int galun_trk_sample(int);extern int galun_trk_engine(int);extern int galun_trk_mute(int);extern int galun_is_seq_rec(void);extern int galun_trk_seq_on(int);extern float galun_trk_pos_norm(int);extern void galun_trk_cycle_eng(int,int);extern void galun_trk_cycle_smp(int,int);extern void galun_trk_adj_scan(int,int);extern void galun_trk_toggle_mute(int);extern void galun_trk_cycle_sync(int);extern void galun_toggle_arp(int);extern void galun_toggle_seq(int);extern void galun_start_seq_rec(int);
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
@@ -305,7 +306,7 @@ static void button(int b)
         else set_view(V_GARDEN);
         ui.sig[1] = 0; return;
     }
-    if (b == B_ARP) { set_view(V_ARP); galun_toggle_arp(galun_get_trk()); ui.sig[1] = 0; return; }
+    if (b == B_ARP) { set_view(V_BELLS); galun_toggle_arp(galun_get_trk()); ui.sig[1] = 0; return; }
     if (b == B_SEQ) {
         if (ui.btn & (1u << B_REC)) galun_start_seq_rec(galun_get_trk());
         else galun_toggle_seq(galun_get_trk());
