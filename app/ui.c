@@ -992,7 +992,7 @@ static void draw_knobs(void)
         } else if (k != K_CPU) {
             arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
         }
-        if (ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
+    knob_text(k, t);
         text_c(cx, 50, &FONT_B, t, hot ? K_ACC : K_TEXT);
     }
     cv_blit(0, KNB_Y);
