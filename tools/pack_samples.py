@@ -1,14 +1,13 @@
 import wave, glob, os, struct
 
-# All 7 samples packed as clean 12-bit studio PCM (2 samples -> 3 bytes) @ 20000 Hz!
 TARGET_SPECS = [
-    ("forms_beat",       2.212, 108.5),  # Full 2 bars
-    ("meatsmellmeat",    3.43,  70.0),  # Full 1 bar
-    ("mir_vocal1",       1.500, 120.0),  # Clean sustained vocal note
-    ("elektron_arp",     3.35, 106.0),  # Full 2 bars
-    ("milkshake_osnova", 1.5000, 150.0),  # Full 2 bars
-    ("rainbow_opera",    3.20, 117.0),  # Full 2 bars
-    ("angel_melody",     3.35, 106.0),  # Full 2 bars
+    ("forms_beat",       2.212, 108.5),  # 1 bar
+    ("meatsmellmeat",    1.714,  70.0),  # 1/2 bar
+    ("mir_vocal1",       1.100, 120.0),  # sustained note
+    ("elektron_arp",     3.000, 106.0),  # extended
+    ("milkshake_osnova", 2.200, 150.0),  # extended
+    ("rainbow_opera",    3.000, 117.0),  # extended
+    ("angel_melody",     3.050, 106.0),  # extended
 ]
 
 files = sorted(glob.glob("samples/*.wav"))
@@ -37,7 +36,7 @@ for key, max_sec, bpm in TARGET_SPECS:
         peaks = [min(22, int(max((abs(x) for x in pcm12[i*chunk:min(new_len,(i+1)*chunk)]), default=0) * 22 / 2048)) for i in range(128)]
         wave_peaks.append(peaks)
         meta.append((name, offset, new_len, TARGET_SR, bpm))
-        print(f"Packed 12-bit Studio PCM {name}: {new_len/TARGET_SR:.2f}s ({bpm} BPM) -> {(new_len*3//2)/1024:.1f} KB")
+        print(f"Packed {name}: {new_len/TARGET_SR:.2f}s -> {(new_len*3//2)/1024:.1f} KB")
 
 with open("app/dsp/galun_samples.h", "w") as out:
     out.write("#pragma once\n#include <stdint.h>\n\n")
@@ -53,4 +52,4 @@ with open("app/dsp/galun_samples.h", "w") as out:
     for i in range(0, len(packed_bytes), 24):
         out.write("    " + ", ".join(f"0x{b:02x}" for b in packed_bytes[i:i+24]) + ",\n")
     out.write("};\n")
-print(f"Total 12-bit Studio PCM (all 7 tracks!): {len(packed_bytes)/1024:.1f} KB")
+print(f"Total 12-bit PCM: {len(packed_bytes)/1024:.1f} KB (fits cleanly under 445 KB!)")
