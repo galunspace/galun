@@ -174,7 +174,7 @@ void galun_start_seq_rec(int t) {
 }
 
 static const struct { const char *name; int8_t v[P_NPARAMS]; } PIECES[EN_NPIECES] = {
-    {"GalunInit", {0, 100, 75, 0, 2, 40, 100, 20, 0, 50, 0, 0, 0, 0, 0, 0, 0, 1, 108, 0, 0, 0, 0, 0, 75, 1, 0, 0}},
+    {"GalunInit", {0, 100, 50, 0, 2, 40, 100, 20, 0, 50, 0, 0, 0, 0, 0, 0, 0, 1, 108, 0, 0, 0, 0, 0, 75, 1, 0, 0}},
     {"GrainVox",  {40, 60, 65, 45, 20, 50, 100, 45, 35, 50, 20, 30, 0, 0, 0, 0, 0, 1, 106, 0, 0, 0, 0, 0, 75, 1, 0, 1}},
     {"TapeBeat",  {0, 100, 75, 0, 0, 50, 100, 10, 0, 50, 0, 0, 25, 0, 0, 0, 0, 1, 108, 0, 0, 0, 0, 0, 75, 1, 0, 0}},
     {"OperaStr",  {30, 25, 70, 65, 30, 60, 100, 55, 50, 50, 30, 45, 0, 0, 0, 0, 0, 1, 117, 0, 0, 0, 0, 0, 75, 1, 0, 2}},
@@ -305,14 +305,6 @@ int en_chord_tones(uint32_t pool, int root, int deg, int *pcs) { (void)pool; (vo
 void en_voice_lead(const int *from, const int *pcs, int ntones, int *to, int lo, int hi) { (void)from; (void)lo; (void)hi; for (int i = 0; i < EN_NPAD; i++) to[i] = 60 + pcs[i % ntones]; }
 const char *en_chord_name(const int *pcs, int n, char *buf) { (void)n; const char *nm = EN_NOTE_NAME[pcs[0] % 12]; int i = 0; while (nm[i]) { buf[i] = nm[i]; i++; } buf[i] = 0; return buf; }
 
-static inline float unpack_12(uint32_t base_off, uint32_t idx) {
-    uint32_t p = base_off + (idx >> 1) * 3u;
-    int32_t v = (idx & 1u) == 0u
-        ? ((int32_t)GALUN_PCM12[p] | (((int32_t)GALUN_PCM12[p + 1u] & 0x0F) << 8))
-        : (((int32_t)GALUN_PCM12[p + 1u] >> 4) | ((int32_t)GALUN_PCM12[p + 2u] << 4));
-    if (v & 0x800) v -= 4096;
-    return (float)v * (1.0f / 2048.0f);
-}
 static inline float read_pcm_lerp(int s_idx, float pos) {
     const galun_sample_meta_t *m = &GALUN_META[s_idx % GALUN_NUM_SAMPLES];
     if (m->num_samples == 0) return 0.0f;
@@ -320,7 +312,7 @@ static inline float read_pcm_lerp(int s_idx, float pos) {
     while (pos >= (float)m->num_samples) pos -= (float)m->num_samples;
     uint32_t i0 = (uint32_t)pos, i1 = (i0 + 1u < m->num_samples) ? (i0 + 1u) : 0u;
     float frac = pos - (float)i0;
-    return unpack_12(m->offset, i0) + (unpack_12(m->offset, i1) - unpack_12(m->offset, i0)) * frac;
+    return ((float)GALUN_PCM8[m->offset + i0] + (float)(GALUN_PCM8[m->offset + i1] - GALUN_PCM8[m->offset + i0]) * frac) * (1.0f / 128.0f);
 }
 void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
     float master_g = (float)gain_q12 * (1.0f / 4096.0f) * 8388607.0f;
@@ -374,7 +366,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             const galun_sample_meta_t *m = &GALUN_META[tr->sample % GALUN_NUM_SAMPLES];
             float sr_ratio = (float)m->sr * (1.0f / 44100.0f);
             float sync_mult = (tr->sync < 2 && m->bpm > 10.0f) ? (bpm / m->bpm) : 1.0f;
-            float pitch_mult = fm_exp2f(((float)tr->pitch_semi + (float)tr->pitch_cents * 0.01f + (float)P[P_BOCT] * 12.0f) * (1.0f / 12.0f));
+            float pitch_mult = fm_exp2f(((float)tr->pitch_semi + (float)tr->pitch_cents * 0.01f + (float)0 * 12.0f) * (1.0f / 12.0f));
 
             float lfo_inc = (0.05f + (float)tr->lfo_spd * 0.12f) / 44100.0f;
             tr->lfo_phase += lfo_inc;
@@ -401,7 +393,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 if (end_s > (float)m->num_samples) end_s = (float)m->num_samples;
                 if (end_s <= start_s + 16.0f) end_s = start_s + 16.0f;
 
-                float spd = ((float)tr->k[2] - 25.0f) * 0.04f;
+                float spd = (tr->k[2] >= 50) ? (1.0f + ((float)tr->k[2] - 50.0f) * 0.02f) : (((float)tr->k[2] - 25.0f) * 0.04f);
                 if (en_frozen) spd = 0.0f;
                 float wow = (float)tr->k[3] * 0.0002f * fm_sinf(tr->lfo_phase * 18.0f);
                 tr->pos += sr_ratio * sync_mult * pitch_mult * (spd + wow + lfo_v * 0.3f);

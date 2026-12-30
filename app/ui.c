@@ -187,7 +187,7 @@ static const char *knob_name(int k)
 }
 static void knob_text(int k, char *b)
 {
-    int v = knob_get(k);
+    int v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : knob_get(k);
     if (k < P_NPARAMS) {
         en_param_text(k, v, b);
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
@@ -306,13 +306,13 @@ static void button(int b)
     if (b == B_HOME) {
         if (ui.view == V_GARDEN) galun_set_trk((galun_get_trk() + 1) & 3);
         else set_view(V_GARDEN);
-        ui.sig[1] = 0; return;
+        ui.sig[1] = 0; ui.sig[2] = 0; return;
     }
-    if (b == B_ARP) { set_view(V_BELLS); galun_toggle_arp(galun_get_trk()); ui.sig[1] = 0; return; }
+    if (b == B_ARP) { set_view(V_BELLS); galun_toggle_arp(galun_get_trk()); ui.sig[1] = 0; ui.sig[2] = 0; return; }
     if (b == B_SEQ) {
         if (ui.btn & (1u << B_REC)) galun_start_seq_rec(galun_get_trk());
         else galun_toggle_seq(galun_get_trk());
-        ui.sig[1] = 0; return;
+        ui.sig[1] = 0; ui.sig[2] = 0; return;
     }
 
     int v;
@@ -444,17 +444,17 @@ static void input(void)
             }
         } else {
             galun_trk_adj_scan(galun_get_trk(), e);
-            ui.sig[1] = 0;
+            ui.sig[1] = 0; ui.sig[2] = 0;
         }
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_ALGO)) != 0) {
         galun_trk_cycle_eng(galun_get_trk(), e);
-        ui.sig[1] = 0; ui.turn_t = plat_ms();
+        ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
         galun_trk_cycle_smp(galun_get_trk(), e);
-        ui.sig[1] = 0; ui.turn_t = plat_ms();
+        ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
     }
     if ((btn >> B_SAVE & 1u) && !ui.reset_done && plat_ms() - ui.down_t[B_SAVE] > RESET_HOLD) {
         ui.reset_done = 1;                     /* held: the piece back to its recipe (not saved) */
@@ -963,7 +963,7 @@ static void draw_knobs(void)
         } else if (k != K_CPU) {
             arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
         }
-        knob_text(k, t);
+        if (ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
         text_c(cx, 50, &FONT_B, t, hot ? K_ACC : K_TEXT);
     }
     cv_blit(0, KNB_Y);
@@ -1046,7 +1046,7 @@ static int sp_same(const char *a, const char *b)
 static void sp_value(int k)
 {
     char t[16];
-    knob_text(k, t);
+    if (ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
     if (k == P_DRIFT) {
         uint32_t m = 0, s = 0, i;
         for (i = 0; t[i] >= '0' && t[i] <= '9'; i++)

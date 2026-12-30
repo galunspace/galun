@@ -1,42 +1,38 @@
 import wave, glob, os, struct
 
+# Path A: Pack ALL 7 WAV files 100% FULL LENGTH (no trimming!) as clean 8-bit linear PCM @ 14500 Hz
 TARGET_SPECS = [
-    ("forms_beat",       2.212, 108.5),  # 1 bar
-    ("meatsmellmeat",    1.714,  70.0),  # 1/2 bar
-    ("mir_vocal1",       1.100, 120.0),  # sustained note
-    ("elektron_arp",     3.000, 106.0),  # extended
-    ("milkshake_osnova", 2.200, 150.0),  # extended
-    ("rainbow_opera",    3.000, 117.0),  # extended
-    ("angel_melody",     3.050, 106.0),  # extended
+    ("forms_beat",       108.5),
+    ("meatsmellmeat",     70.0),
+    ("mir_vocal1",       120.0),
+    ("elektron_arp",     106.0),
+    ("milkshake_osnova", 150.0),
+    ("rainbow_opera",    117.0),
+    ("angel_melody",     106.0),
 ]
 
 files = sorted(glob.glob("samples/*.wav"))
-packed_bytes, meta, wave_peaks = bytearray(), [], []
-TARGET_SR = 18000
+all_pcm, meta, wave_peaks = [], [], []
+TARGET_SR = 14500
 
-for key, max_sec, bpm in TARGET_SPECS:
+for key, bpm in TARGET_SPECS:
     matched = [f for f in files if key in os.path.basename(f).lower()]
     if not matched: continue
     with wave.open(matched[0], 'rb') as w:
         sr = w.getframerate()
-        nframes = min(w.getnframes(), int(round(sr * max_sec)))
+        nframes = w.getnframes()  # 100% full file length!
         pcm16 = struct.unpack(f"<{nframes}h", w.readframes(nframes))
         ratio = float(sr) / float(TARGET_SR)
-        new_len = (int(nframes / ratio)) & ~1
-        pcm12 = [max(-2048, min(2047, (pcm16[min(nframes - 1, int(i * ratio))] + 8) >> 4)) for i in range(new_len)]
-        offset = len(packed_bytes)
-        for i in range(0, new_len, 2):
-            u0 = pcm12[i] & 0xFFF
-            u1 = pcm12[i + 1] & 0xFFF
-            packed_bytes.append(u0 & 0xFF)
-            packed_bytes.append(((u0 >> 8) & 0x0F) | ((u1 & 0x0F) << 4))
-            packed_bytes.append((u1 >> 4) & 0xFF)
+        new_len = int(nframes / ratio)
+        pcm8 = [max(-128, min(127, (pcm16[min(nframes - 1, int(i * ratio))] + 128) >> 8)) for i in range(new_len)]
+        offset = len(all_pcm)
+        all_pcm.extend(pcm8)
         name = os.path.splitext(os.path.basename(matched[0]))[0][:11]
         chunk = max(1, new_len // 128)
-        peaks = [min(22, int(max((abs(x) for x in pcm12[i*chunk:min(new_len,(i+1)*chunk)]), default=0) * 22 / 2048)) for i in range(128)]
+        peaks = [min(22, int(max((abs(x) for x in pcm8[i*chunk:min(new_len,(i+1)*chunk)]), default=0) * 22 / 128)) for i in range(128)]
         wave_peaks.append(peaks)
         meta.append((name, offset, new_len, TARGET_SR, bpm))
-        print(f"Packed {name}: {new_len/TARGET_SR:.2f}s -> {(new_len*3//2)/1024:.1f} KB")
+        print(f"FULL 100% {name}: {new_len/TARGET_SR:.2f}s ({bpm} BPM) -> {new_len/1024:.1f} KB")
 
 with open("app/dsp/galun_samples.h", "w") as out:
     out.write("#pragma once\n#include <stdint.h>\n\n")
@@ -48,8 +44,8 @@ with open("app/dsp/galun_samples.h", "w") as out:
     out.write("};\n\nstatic const uint8_t GALUN_WAVE[GALUN_NUM_SAMPLES][128] = {\n")
     for pk in wave_peaks:
         out.write("    {" + ",".join(str(x) for x in pk) + "},\n")
-    out.write("};\n\nstatic const uint8_t GALUN_PCM12[" + str(len(packed_bytes)) + "] = {\n")
-    for i in range(0, len(packed_bytes), 24):
-        out.write("    " + ", ".join(f"0x{b:02x}" for b in packed_bytes[i:i+24]) + ",\n")
+    out.write("};\n\nstatic const int8_t GALUN_PCM8[" + str(len(all_pcm)) + "] = {\n")
+    for i in range(0, len(all_pcm), 24):
+        out.write("    " + ", ".join(str(x) for x in all_pcm[i:i+24]) + ",\n")
     out.write("};\n")
-print(f"Total 12-bit PCM: {len(packed_bytes)/1024:.1f} KB (fits cleanly under 445 KB!)")
+print(f"Total 8-bit linear PCM (ALL 7 FULL FILES): {len(all_pcm)/1024:.1f} KB")
