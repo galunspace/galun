@@ -306,13 +306,13 @@ static void button(int b)
     if (b == B_HOME) {
         if (ui.view == V_GARDEN) galun_set_trk((galun_get_trk() + 1) & 3);
         else set_view(V_GARDEN);
-        ui.sig[1] = 0; ui.sig[2] = 0; return;
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return;
     }
-    if (b == B_ARP) { set_view(V_BELLS); galun_toggle_arp(galun_get_trk()); ui.sig[1] = 0; ui.sig[2] = 0; return; }
+    if (b == B_ARP) { set_view(V_BELLS); galun_toggle_arp(galun_get_trk()); ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return; }
     if (b == B_SEQ) {
         if (ui.btn & (1u << B_REC)) galun_start_seq_rec(galun_get_trk());
         else galun_toggle_seq(galun_get_trk());
-        ui.sig[1] = 0; ui.sig[2] = 0; return;
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return;
     }
 
     int v;
@@ -444,17 +444,17 @@ static void input(void)
             }
         } else {
             galun_trk_adj_scan(galun_get_trk(), e);
-            ui.sig[1] = 0; ui.sig[2] = 0;
+            ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
         }
         ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_ALGO)) != 0) {
         galun_trk_cycle_eng(galun_get_trk(), e);
-        ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
         galun_trk_cycle_smp(galun_get_trk(), e);
-        ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
     }
     if ((btn >> B_SAVE & 1u) && !ui.reset_done && plat_ms() - ui.down_t[B_SAVE] > RESET_HOLD) {
         ui.reset_done = 1;                     /* held: the piece back to its recipe (not saved) */
@@ -733,11 +733,10 @@ static void draw_header(void)
         w = text_w(&FONT_B, "GALUN") + 12;   /* the piece, in a coral tag */
         cv_round(4, 4, w, 20, 6, K_TEXT);
         cv_text(10, 6, &FONT_B, "GALUN", K_BG);
-        w += 10;                                  /* the root, then the mode, where they clear the right side */
-        if (w + text_w(&FONT_XS, "") + 4 <= x) {
-            w = cv_text(w, 8, &FONT_XS, "", K_TEXT);
-            if (w + 3 + text_w(&FONT_XS, mode_name()) + 4 <= x)
-                cv_text(w + 3, 8, &FONT_XS, mode_name(), K_DIM);
+        {
+            int e_id = galun_trk_engine(galun_get_trk());
+            uint16_t ec = (e_id == 0) ? K_ACC : (e_id == 1 ? K_FROST : (e_id == 2 ? K_PAD : (e_id == 3 ? K_PULSE : K_BASS)));
+            text_c(114, 6, &FONT_B, galun_trk_eng_name(galun_get_trk()), ec);
         }
     }
     cv_blit(0, 0);
@@ -768,20 +767,50 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 }
 
 static void draw_ring(void){
-int trk=galun_get_trk(),smp=galun_trk_sample(trk),eng=galun_trk_engine(trk),ph=(int)(en_bars>>1),bob=(en_playing&&!en_frozen)?((ph>>1)&1):0;
-int32_t hx=8,hy=42+bob;uint16_t col=(eng==0)?K_ACC:(eng==1?K_FROST:(eng==2?K_PAD:(eng==3?K_PULSE:K_BASS)));
-cv_round(hx+4,hy+2,26,32,9,col);cv_round(hx+7,hy+5,20,26,6,K_BG);cv_rect(hx+1,hy+10,4,13,K_TEXT);cv_rect(hx+29,hy+10,4,13,K_TEXT);cv_rect(hx+11,hy+13,3,3,K_TEXT);cv_rect(hx+20,hy+13,3,3,K_TEXT);
-int op=(en_playing&&en_pad_level>0.03f)?((ph&1)?4:2):1;
-if(eng==2)cv_round(hx+9,hy+14,6,3+op,2,K_PAD);else if(eng==0){cv_round(hx+10,hy+14,4,2+op,2,K_ACC);cv_rect(hx+4+(ph%15),hy+27,2,2,K_ACC);}else if(eng==1){cv_rect(hx+8,hy+15,8,2,K_FROST);cv_rect(hx+9,hy+26,6,6+op,K_FROST_T);}else cv_rect(hx+8+((ph&2)?2:0),hy+15,8,2+(op>>1),col);
-for(int t=0;t<4;t++){int32_t bx=54+t*34;int act=(t==trk),mut=galun_trk_mute(t);cv_round(bx,34,30,14,4,act?K_ACC:(mut?K_PANEL:K_BELL_T));char l[3]={'T',(char)('1'+t),0};text_c(bx+15,36,&FONT_XS,l,act?K_BG:(mut?K_DIM:K_TEXT));}
-char info[32];const char *e=galun_trk_eng_name(trk),*m=galun_trk_smp_name(trk);int k=0;for(int i=0;e[i]&&k<8;i++)info[k++]=e[i];info[k++]=' ';info[k++]='|';info[k++]=' ';for(int i=0;m[i]&&k<24;i++)info[k++]=m[i];info[k]=0;
-text_c(CX,52,&FONT_XS,info,galun_is_seq_rec()?K_PULSE:(en_frozen?K_FROST:K_PAD));
-int32_t wx=54,wy=66,ww=132,wh=44;cv_round(wx,wy,ww,wh,4,K_PANEL);
-for(int g=1;g<4;g++){int32_t gx=wx+(ww*g)/4;for(int32_t y=wy+3;y<wy+wh-3;y+=4)cv_rect(gx,y,1,2,K_LINE);}
-for(int i=0;i<64;i++){int pk=GALUN_WAVE[smp][i*2];int32_t bh=2+(pk*18)/22;cv_rect(wx+2+i*2,wy+(wh/2)-bh,1,bh*2,col);}
-float pn=galun_trk_pos_norm(trk);if(pn<0.0f)pn=0.0f;if(pn>0.99f)pn=0.99f;cv_rect(wx+2+(int32_t)(pn*(float)(ww-4)),wy+2,2,wh-4,en_frozen?K_FROST:K_TEXT);
-text_c(CX,114,&FONT_XS,galun_is_seq_rec()?"REC SEQ":(galun_trk_seq_on(trk)?"SEQ ON":galun_trk_sync_name(trk)),K_DIM);
+    int trk = galun_get_trk(), smp = galun_trk_sample(trk), eng = galun_trk_engine(trk);
+    uint16_t col = (eng == 0) ? K_ACC : (eng == 1 ? K_FROST : (eng == 2 ? K_PAD : (eng == 3 ? K_PULSE : K_BASS)));
+
+    /* Row 1 (y=31): Compact Track pills T1..T4 on the left + Sample name on the right */
+    for (int t = 0; t < 4; t++) {
+        int32_t bx = 8 + t * 26;
+        int act = (t == trk), mut = galun_trk_mute(t);
+        cv_round(bx, 31, 23, 14, 3, act ? K_ACC : (mut ? K_PANEL : K_BELL_T));
+        char l[3] = {'T', (char)('1' + t), 0};
+        text_c(bx + 11, 33, &FONT_XS, l, act ? K_BG : (mut ? K_DIM : K_TEXT));
+    }
+    const char *snm = galun_trk_smp_name(trk);
+    int32_t sw = text_w(&FONT_S, snm);
+    cv_text(232 - sw, 32, &FONT_S, snm, galun_is_seq_rec() ? K_PULSE : K_TEXT);
+
+    /* Row 2 (y=49..115): Full-width, tall studio Waveform (224 x 66 px) */
+    int32_t wx = 8, wy = 49, ww = 224, wh = 66;
+    cv_round(wx, wy, ww, wh, 5, K_PANEL);
+    cv_rect(wx + 2, wy + (wh / 2), ww - 4, 1, K_LINE);
+
+    /* Subtle 4-beat vertical grid */
+    for (int g = 1; g < 4; g++) {
+        int32_t gx = wx + (ww * g) / 4;
+        for (int32_t y = wy + 4; y < wy + wh - 4; y += 5) cv_rect(gx, y, 1, 2, K_LINE);
+    }
+
+    /* High-resolution 110-bar waveform */
+    float pn = galun_trk_pos_norm(trk);
+    if (pn < 0.0f) pn = 0.0f; if (pn > 0.995f) pn = 0.995f;
+    int32_t cx_pos = wx + 2 + (int32_t)(pn * (float)(ww - 4));
+
+    for (int i = 0; i < 110; i++) {
+        int idx = (i * 128) / 110;
+        int pk = GALUN_WAVE[smp][idx];
+        int32_t bh = 2 + (pk * 29) / 22;
+        int32_t bx = wx + 2 + i * 2;
+        uint16_t bar_col = (bx <= cx_pos) ? col : K_DIM;
+        cv_rect(bx, wy + (wh / 2) - bh, 1, bh * 2, bar_col);
+    }
+
+    /* Bright Playhead Cursor */
+    cv_rect(cx_pos, wy + 2, 2, wh - 4, en_frozen ? K_FROST : K_TEXT);
 }
+
 static void draw_meters(void)                    /* left: the four layers */
 {
     static const uint16_t C[4] = {K_PAD, K_BELL, K_BASS, K_PULSE}, T[4] = {K_PAD_T, K_BELL_T, K_BASS_T, K_PULSE_T};
