@@ -5,10 +5,10 @@ TARGET_SPECS = [
     ("forms_beat",       2.212, 108.5),  # Full 2 bars
     ("meatsmellmeat",    3.43,  70.0),  # Full 1 bar
     ("mir_vocal1",       1.500, 120.0),  # Clean sustained vocal note
-    ("elektron_arp",     3.60, 106.0),  # Full 2 bars
+    ("elektron_arp",     3.35, 106.0),  # Full 2 bars
     ("milkshake_osnova", 1.5000, 150.0),  # Full 2 bars
-    ("rainbow_opera",    3.40, 117.0),  # Full 2 bars
-    ("angel_melody",     3.60, 106.0),  # Full 2 bars
+    ("rainbow_opera",    3.20, 117.0),  # Full 2 bars
+    ("angel_melody",     3.35, 106.0),  # Full 2 bars
 ]
 
 files = sorted(glob.glob("samples/*.wav"))
