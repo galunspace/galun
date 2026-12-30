@@ -514,16 +514,46 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 sig_r = tr->reso_buf[(uint8_t)(tr->reso_wr - (d_len * 3u / 4u))] * ((float)tr->k[3] * 0.01f) + out_r * (1.0f - (float)tr->k[3] * 0.005f);
             }
             else {
-                /* ENGINE 5: WAVE (Wavetable Scanner: K1=WavePos, K2=Morph, K3=Fold, K4=Sub/Uni) */
-                float w_center = ((float)tr->k[0] * 0.01f + lfo_v * 0.3f) * (float)(m->num_samples - 512u);
-                if (w_center < 0.0f) w_center = 0.0f;
-                tr->phase += (110.0f * pitch_mult) / 44100.0f;
+                /* ENGINE 5: WAVE (Musical Wavetable Scanner: K1=POS, K2=MRPH, K3=FOLD, K4=SUB) */
+                float scan_move = en_frozen ? 0.0f : (((float)tr->scan - 38.0f) * 0.000015f);
+                tr->pos += scan_move * (float)m->num_samples;
+                while (tr->pos >= (float)m->num_samples) tr->pos -= (float)m->num_samples;
+                while (tr->pos < 0.0f) tr->pos += (float)m->num_samples;
+
+                float span = (float)(m->num_samples > 1024u ? (m->num_samples - 1024u) : 1u);
+                float w_pos1 = ((float)tr->k[0] * 0.01f + lfo_v * 0.25f) * span + tr->pos;
+                while (w_pos1 >= span) w_pos1 -= span;
+                while (w_pos1 < 0.0f) w_pos1 += span;
+
+                /* K2 (MRPH): offset second wavetable frame up to 512 samples for rich phase-morph */
+                float morph_amt = (float)tr->k[1] * 0.01f;
+                float w_pos2 = w_pos1 + 128.0f + morph_amt * 640.0f;
+
+                /* Base pitch at C2 (65.4 Hz) scaled by keyboard & octave */
+                tr->phase += (65.41f * pitch_mult) / 44100.0f;
                 if (tr->phase >= 1.0f) tr->phase -= 1.0f;
-                float s1 = read_pcm_lerp(tr->sample, w_center + tr->phase * 256.0f);
-                float fold = 1.0f + (float)tr->k[2] * 0.06f;
-                s1 = fm_sinf(s1 * fold * 1.57f);
-                float sub = fm_sinf(tr->phase * 3.1415926f) * ((float)tr->k[3] * 0.006f);
-                sig_l = sig_r = s1 * 0.8f + sub;
+
+                /* Read 256-sample cycle with Hann window edge smoothing to prevent clicks */
+                float win = fm_sinf(tr->phase * 3.1415926f);
+                float s1 = read_pcm_lerp(tr->sample, w_pos1 + tr->phase * 256.0f);
+                float s2 = read_pcm_lerp(tr->sample, w_pos2 + tr->phase * 256.0f);
+                float wt = (s1 * (1.0f - morph_amt * 0.5f) + s2 * (morph_amt * 0.7f)) * (0.35f + 0.65f * win);
+
+                /* K3 (FOLD): smooth harmonic wavefolder with automatic gain compensation */
+                float fold_amt = (float)tr->k[2] * 0.01f;
+                if (fold_amt > 0.01f) {
+                    float drive = 1.0f + fold_amt * 3.5f;
+                    wt = fm_sinf(wt * drive * 1.570796f) / (1.0f + fold_amt * 0.35f);
+                }
+
+                /* K4 (SUB): clean -1 octave analog sub-oscillator */
+                float sub_amt = (float)tr->k[3] * 0.01f;
+                float sub = fm_sinf(tr->phase * 3.1415926f) * sub_amt * 0.45f;
+
+                /* Gentle output smoothing to prevent harsh spikes */
+                float out_w = (wt * 0.55f + sub);
+                tr->reso_lp += 0.35f * (out_w - tr->reso_lp);
+                sig_l = sig_r = tr->reso_lp;
             }
 
             float v_gain = (float)tr->vol * 0.01f;
