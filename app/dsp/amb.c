@@ -174,7 +174,7 @@ void galun_start_seq_rec(int t) {
 }
 
 static const struct { const char *name; int8_t v[P_NPARAMS]; } PIECES[EN_NPIECES] = {
-    {"GalunInit", {0, 100, 50, 0, 2, 40, 100, 20, 0, 50, 0, 0, 0, 0, 0, 0, 0, 1, 108, 0, 0, 0, 0, 0, 75, 1, 0, 0}},
+    {"GalunInit", {0, 100, 38, 0, 2, 40, 100, 20, 0, 50, 0, 0, 0, 0, 0, 0, 0, 1, 108, 0, 0, 0, 0, 0, 75, 1, 0, 0}},
     {"GrainVox",  {40, 60, 65, 45, 20, 50, 100, 45, 35, 50, 20, 30, 0, 0, 0, 0, 0, 1, 106, 0, 0, 0, 0, 0, 75, 1, 0, 1}},
     {"TapeBeat",  {0, 100, 75, 0, 0, 50, 100, 10, 0, 50, 0, 0, 25, 0, 0, 0, 0, 1, 108, 0, 0, 0, 0, 0, 75, 1, 0, 0}},
     {"OperaStr",  {30, 25, 70, 65, 30, 60, 100, 55, 50, 50, 30, 45, 0, 0, 0, 0, 0, 1, 117, 0, 0, 0, 0, 0, 75, 1, 0, 2}},
@@ -221,10 +221,10 @@ void en_init(void) {
         T[t].engine = (t == 0) ? 2u : (t == 1 ? 0u : (t == 2 ? 1u : 3u));
         T[t].sync = 2u;
         T[t].mute = (t == 0) ? 0u : 1u;
-        T[t].scan = 50;
+        T[t].scan = 38;
         T[t].pitch_semi = 0; T[t].pitch_cents = 0; T[t].pan = 0;
         T[t].vol = 90;
-                uint8_t dk[6][4]={{35,45,65,30},{20,30,65,50},{0,100,50,0},{50,50,75,0},{60,75,65,35},{25,40,20,30}};for(int e=0;e<6;e++)for(int j=0;j<4;j++)T[t].k_eng[e][j]=dk[e][j];for(int j=0;j<4;j++)T[t].k[j]=dk[T[t].engine][j];
+                uint8_t dk[6][4]={{35,45,65,30},{20,30,65,50},{0,100,38,0},{50,50,75,0},{60,75,65,35},{25,40,20,30}};for(int e=0;e<6;e++)for(int j=0;j<4;j++)T[t].k_eng[e][j]=dk[e][j];for(int j=0;j<4;j++)T[t].k[j]=dk[T[t].engine][j];
         uint8_t def_k[6][4] = {
             {35, 45, 65, 30},  /* 0: GRAIN (Pos, Size, Dens, Spray) */
             {20, 30, 65, 50},  /* 1: STRETCH (Pos, Time, Smth, Shim) */
@@ -244,9 +244,9 @@ void en_init(void) {
         for (int r = 0; r < 256; r++) T[t].reso_buf[r] = 0.0f;
     }
     T[1].sample = (uint8_t)(GALUN_NUM_SAMPLES > 6 ? 6 : 1);
-    T[1].k[0] = 35; T[1].k[1] = 45; T[1].k[2] = 60; T[1].k[3] = 30; T[1].scan = 15;
+    T[1].k[0] = 35; T[1].k[1] = 45; T[1].k[2] = 60; T[1].k[3] = 30; T[1].scan = 38;
     T[2].sample = (uint8_t)(GALUN_NUM_SAMPLES > 5 ? 5 : 2);
-    T[2].k[0] = 20; T[2].k[1] = 25; T[2].k[2] = 65; T[2].k[3] = 50; T[2].scan = 20;
+    T[2].k[0] = 20; T[2].k[1] = 25; T[2].k[2] = 65; T[2].k[3] = 50; T[2].scan = 38;
     for (int g = 0; g < MAX_GRAINS; g++) grains[g].active = 0;
     for (uint32_t i = 0; i < CHO_LEN; i++) { cho_l[i] = 0.0f; cho_r[i] = 0.0f; }
     for (uint32_t i = 0; i < DLY_LEN; i++) { dly_l[i] = 0.0f; dly_r[i] = 0.0f; }
@@ -366,7 +366,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             const galun_sample_meta_t *m = &GALUN_META[tr->sample % GALUN_NUM_SAMPLES];
             float sr_ratio = (float)m->sr * (1.0f / 44100.0f);
             float sync_mult = (tr->sync < 2 && m->bpm > 10.0f) ? (bpm / m->bpm) : 1.0f;
-            float pitch_mult = fm_exp2f(((float)tr->pitch_semi + (float)tr->pitch_cents * 0.01f + (float)0 * 12.0f) * (1.0f / 12.0f));
+            float pitch_mult = fm_exp2f(((float)tr->pitch_semi + (float)tr->pitch_cents * 0.01f + (float)P[P_BOCT] * 12.0f) * (1.0f / 12.0f));
 
             float lfo_inc = (0.05f + (float)tr->lfo_spd * 0.12f) / 44100.0f;
             tr->lfo_phase += lfo_inc;
@@ -393,7 +393,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 if (end_s > (float)m->num_samples) end_s = (float)m->num_samples;
                 if (end_s <= start_s + 16.0f) end_s = start_s + 16.0f;
 
-                float spd = (tr->k[2] >= 50) ? (1.0f + ((float)tr->k[2] - 50.0f) * 0.02f) : (((float)tr->k[2] - 25.0f) * 0.04f);
+                float spd = ((float)tr->k[2] / 38.0f) * (tr->scan < 0 ? -1.0f : (tr->scan == 0 ? 0.0f : 1.0f));
                 if (en_frozen) spd = 0.0f;
                 float wow = (float)tr->k[3] * 0.0002f * fm_sinf(tr->lfo_phase * 18.0f);
                 tr->pos += sr_ratio * sync_mult * pitch_mult * (spd + wow + lfo_v * 0.3f);
@@ -497,7 +497,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             }
             else if (tr->engine == 4) {
                 /* ENGINE 4: RESO (Karplus-Strong Resonator: K1=Excite, K2=Decay, K3=Damp, K4=Chord) */
-                tr->pos += sr_ratio * (scan_norm != 0.0f ? scan_norm : 1.0f);
+                tr->pos += sr_ratio * (tr->scan < 0 ? -1.0f : (tr->scan == 0 ? 0.0f : ((float)tr->scan / 38.0f)));
                 float exc = read_pcm_lerp(tr->sample, tr->pos) * ((float)tr->k[0] * 0.01f);
                 uint8_t d_len = (uint8_t)(220.0f / pitch_mult);
                 if (d_len < 16u) d_len = 16u;
