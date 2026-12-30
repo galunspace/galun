@@ -187,7 +187,7 @@ static const char *knob_name(int k)
 }
 static void knob_text(int k, char *b)
 {
-    int v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : knob_get(k);
+    int v = knob_get(k);
     if (k < P_NPARAMS) {
         en_param_text(k, v, b);
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
@@ -1075,7 +1075,7 @@ static int sp_same(const char *a, const char *b)
 static void sp_value(int k)
 {
     char t[16];
-    if (ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
+    knob_text(k, t);
     if (k == P_DRIFT) {
         uint32_t m = 0, s = 0, i;
         for (i = 0; t[i] >= '0' && t[i] <= '9'; i++)
