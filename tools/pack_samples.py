@@ -2,18 +2,18 @@ import wave, glob, os, struct
 
 # All 7 samples packed as clean 12-bit studio PCM (2 samples -> 3 bytes) @ 20000 Hz!
 TARGET_SPECS = [
-    ("forms_beat",       4.42, 108.5),  # Full 2 bars
+    ("forms_beat",       2.212, 108.5),  # Full 2 bars
     ("meatsmellmeat",    3.43,  70.0),  # Full 1 bar
-    ("mir_vocal1",       1.60, 120.0),  # Clean sustained vocal note
-    ("elektron_arp",     4.53, 106.0),  # Full 2 bars
-    ("milkshake_osnova", 3.20, 150.0),  # Full 2 bars
-    ("rainbow_opera",    4.10, 117.0),  # Full 2 bars
-    ("angel_melody",     4.53, 106.0),  # Full 2 bars
+    ("mir_vocal1",       1.500, 120.0),  # Clean sustained vocal note
+    ("elektron_arp",     2.264, 106.0),  # Full 2 bars
+    ("milkshake_osnova", 1.5000, 150.0),  # Full 2 bars
+    ("rainbow_opera",    2.051, 117.0),  # Full 2 bars
+    ("angel_melody",     2.264, 106.0),  # Full 2 bars
 ]
 
 files = sorted(glob.glob("samples/*.wav"))
 packed_bytes, meta, wave_peaks = bytearray(), [], []
-TARGET_SR = 20000
+TARGET_SR = 18000
 
 for key, max_sec, bpm in TARGET_SPECS:
     matched = [f for f in files if key in os.path.basename(f).lower()]
