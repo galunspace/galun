@@ -131,7 +131,7 @@ float galun_trk_pos_norm(int t) {
 void galun_trk_cycle_eng(int t, int dir) {
     t &= 3;
     for (int j = 0; j < 4; j++) T[t].k_eng[T[t].engine][j] = T[t].k[j];
-    T[t].engine = (uint8_t)((T[t].engine + (dir >= 0 ? 1 : 5)) % 6);
+    for(int j=0;j<4;j++)T[t].k_eng[T[t].engine][j]=T[t].k[j];T[t].engine=(uint8_t)((T[t].engine+(dir>=0?1:5))%6);for(int j=0;j<4;j++){T[t].k[j]=T[t].k_eng[T[t].engine][j];if(t==galun_get_trk())P[P_PAD+j]=T[t].k[j];}
     for (int j = 0; j < 4; j++) { T[t].k[j] = T[t].k_eng[T[t].engine][j]; if (t == galun_get_trk()) P[P_PAD + j] = T[t].k[j]; }
 }
 int galun_trk_kval(int t, int idx) { return T[t & 3].k[idx & 3]; }
@@ -224,7 +224,7 @@ void en_init(void) {
         T[t].scan = 50;
         T[t].pitch_semi = 0; T[t].pitch_cents = 0; T[t].pan = 0;
         T[t].vol = 90;
-                T[t].k[0] = 0; T[t].k[1] = 100; T[t].k[2] = 50; T[t].k[3] = 0;
+                uint8_t dk[6][4]={{35,45,65,30},{20,30,65,50},{0,100,50,0},{50,50,75,0},{60,75,65,35},{25,40,20,30}};for(int e=0;e<6;e++)for(int j=0;j<4;j++)T[t].k_eng[e][j]=dk[e][j];for(int j=0;j<4;j++)T[t].k[j]=dk[T[t].engine][j];
         uint8_t def_k[6][4] = {
             {35, 45, 65, 30},  /* 0: GRAIN (Pos, Size, Dens, Spray) */
             {20, 30, 65, 50},  /* 1: STRETCH (Pos, Time, Smth, Shim) */
@@ -305,19 +305,23 @@ int en_chord_tones(uint32_t pool, int root, int deg, int *pcs) { (void)pool; (vo
 void en_voice_lead(const int *from, const int *pcs, int ntones, int *to, int lo, int hi) { (void)from; (void)lo; (void)hi; for (int i = 0; i < EN_NPAD; i++) to[i] = 60 + pcs[i % ntones]; }
 const char *en_chord_name(const int *pcs, int n, char *buf) { (void)n; const char *nm = EN_NOTE_NAME[pcs[0] % 12]; int i = 0; while (nm[i]) { buf[i] = nm[i]; i++; } buf[i] = 0; return buf; }
 
+static inline float unpack_12(uint32_t base_off, uint32_t idx) {
+    uint32_t p = base_off + (idx >> 1) * 3u;
+    int32_t v = (idx & 1u) == 0u
+        ? ((int32_t)GALUN_PCM12[p] | (((int32_t)GALUN_PCM12[p + 1u] & 0x0F) << 8))
+        : (((int32_t)GALUN_PCM12[p + 1u] >> 4) | ((int32_t)GALUN_PCM12[p + 2u] << 4));
+    if (v & 0x800) v -= 4096;
+    return (float)v * (1.0f / 2048.0f);
+}
 static inline float read_pcm_lerp(int s_idx, float pos) {
     const galun_sample_meta_t *m = &GALUN_META[s_idx % GALUN_NUM_SAMPLES];
     if (m->num_samples == 0) return 0.0f;
     while (pos < 0.0f) pos += (float)m->num_samples;
     while (pos >= (float)m->num_samples) pos -= (float)m->num_samples;
-    uint32_t i0 = (uint32_t)pos;
-    uint32_t i1 = (i0 + 1u < m->num_samples) ? (i0 + 1u) : 0u;
+    uint32_t i0 = (uint32_t)pos, i1 = (i0 + 1u < m->num_samples) ? (i0 + 1u) : 0u;
     float frac = pos - (float)i0;
-    float v0 = (float)GALUN_PCM[m->offset + i0] * (1.0f / 128.0f);
-    float v1 = (float)GALUN_PCM[m->offset + i1] * (1.0f / 128.0f);
-    return v0 + (v1 - v0) * frac;
+    return unpack_12(m->offset, i0) + (unpack_12(m->offset, i1) - unpack_12(m->offset, i0)) * frac;
 }
-
 void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
     float master_g = (float)gain_q12 * (1.0f / 4096.0f) * 8388607.0f;
     float bpm = (float)P[P_TEMPO];
