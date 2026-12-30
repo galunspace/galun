@@ -33,7 +33,8 @@ typedef struct {
     int8_t pitch_cents; /* -50 .. +50 */
     int8_t pan;         /* -50 .. +50 */
     uint8_t vol;        /* 0 .. 100 */
-    uint8_t k[4];       /* K1..K4 per-track params */
+    uint8_t k[4];
+    uint8_t k_eng[6][4];
     uint8_t env[4];     /* A, D, S, R */
     uint8_t lfo_spd;    /* 0 .. 100 */
     uint8_t lfo_amt;    /* 0 .. 100 */
@@ -129,8 +130,11 @@ float galun_trk_pos_norm(int t) {
 }
 void galun_trk_cycle_eng(int t, int dir) {
     t &= 3;
+    for (int j = 0; j < 4; j++) T[t].k_eng[T[t].engine][j] = T[t].k[j];
     T[t].engine = (uint8_t)((T[t].engine + (dir >= 0 ? 1 : 5)) % 6);
+    for (int j = 0; j < 4; j++) { T[t].k[j] = T[t].k_eng[T[t].engine][j]; if (t == galun_get_trk()) P[P_PAD + j] = T[t].k[j]; }
 }
+int galun_trk_kval(int t, int idx) { return T[t & 3].k[idx & 3]; }
 void galun_trk_cycle_smp(int t, int dir) {
     t &= 3;
     T[t].sample = (uint8_t)((T[t].sample + (dir >= 0 ? 1 : (GALUN_NUM_SAMPLES - 1))) % GALUN_NUM_SAMPLES);
@@ -220,7 +224,17 @@ void en_init(void) {
         T[t].scan = 50;
         T[t].pitch_semi = 0; T[t].pitch_cents = 0; T[t].pan = 0;
         T[t].vol = 90;
-        T[t].k[0] = 0; T[t].k[1] = 100; T[t].k[2] = 50; T[t].k[3] = 0;
+                T[t].k[0] = 0; T[t].k[1] = 100; T[t].k[2] = 50; T[t].k[3] = 0;
+        uint8_t def_k[6][4] = {
+            {35, 45, 65, 30},  /* 0: GRAIN (Pos, Size, Dens, Spray) */
+            {20, 30, 65, 50},  /* 1: STRETCH (Pos, Time, Smth, Shim) */
+            {0, 100, 50, 0},   /* 2: LOOP (Strt, Len, Spd, Wow) */
+            {50, 50, 75, 0},   /* 3: SLICE (Slce, Prob, Dec, Stut) */
+            {60, 75, 65, 35},  /* 4: RESO (Exc, Dec, Damp, Chrd) */
+            {25, 40, 20, 30},  /* 5: WAVE (Pos, Mrph, Fold, Sub) */
+        };
+        for (int e = 0; e < 6; e++) for (int j = 0; j < 4; j++) T[t].k_eng[e][j] = def_k[e][j];
+        for (int j = 0; j < 4; j++) T[t].k[j] = T[t].k_eng[T[t].engine][j];
         T[t].env[0] = 2; T[t].env[1] = 40; T[t].env[2] = 100; T[t].env[3] = 20;
         T[t].lfo_spd = 25; T[t].lfo_amt = 0;
         T[t].seq_len = 0; T[t].seq_step = 0; T[t].seq_on = 0; T[t].arp_on = 0;
@@ -244,7 +258,7 @@ void en_set(int param, int value) {
     if (param < 0 || param >= P_NPARAMS) return;
     P[param] = (int16_t)value;
     int trk = galun_get_trk();
-    if (param >= P_PAD && param <= P_PULSE) T[trk].k[param - P_PAD] = (uint8_t)value;
+    if (param >= P_PAD && param <= P_PULSE) { T[trk].k[param - P_PAD] = (uint8_t)value; T[trk].k_eng[T[trk].engine][param - P_PAD] = (uint8_t)value; }
     if (param >= P_DENSITY && param <= P_HITS) T[trk].env[param - P_DENSITY] = (uint8_t)value;
 }
 
@@ -299,8 +313,8 @@ static inline float read_pcm_lerp(int s_idx, float pos) {
     uint32_t i0 = (uint32_t)pos;
     uint32_t i1 = (i0 + 1u < m->num_samples) ? (i0 + 1u) : 0u;
     float frac = pos - (float)i0;
-    float v0 = (float)GALUN_PCM[m->offset + i0] * (1.0f / 32768.0f);
-    float v1 = (float)GALUN_PCM[m->offset + i1] * (1.0f / 32768.0f);
+    float v0 = (float)GALUN_PCM[m->offset + i0] * (1.0f / 128.0f);
+    float v1 = (float)GALUN_PCM[m->offset + i1] * (1.0f / 128.0f);
     return v0 + (v1 - v0) * frac;
 }
 

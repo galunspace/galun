@@ -1,3 +1,4 @@
+extern int galun_trk_kval(int t, int idx);
 #include "galun_samples.h"
 extern int galun_get_trk(void);extern void galun_set_trk(int);extern const char *galun_trk_eng_name(int);extern const char *galun_trk_smp_name(int);extern const char *galun_trk_sync_name(int);extern int galun_trk_sample(int);extern int galun_trk_engine(int);extern int galun_trk_mute(int);extern int galun_is_seq_rec(void);extern int galun_trk_seq_on(int);extern float galun_trk_pos_norm(int);extern void galun_trk_cycle_eng(int,int);extern void galun_trk_cycle_smp(int,int);extern void galun_trk_adj_scan(int,int);extern void galun_trk_toggle_mute(int);extern void galun_trk_cycle_sync(int);extern void galun_toggle_arp(int);extern void galun_toggle_seq(int);extern void galun_start_seq_rec(int);
 /* SPDX-License-Identifier: MPL-2.0
@@ -153,7 +154,7 @@ static uint32_t pool_abs(void)                 /* the pool as absolute pitch cla
 }
 static const char *mode_name(void)
 {
-    return proj.pool == EN_MODE_POOL[proj.par[P_MODE]] ? EN_MODE_NAME[proj.par[P_MODE]] : "Custom";
+    return proj.pool == EN_MODE_POOL[proj.par[P_MODE]] ? "" : "Custom";
 }
 
 /* ------------------------------------------------------------ values --- */
@@ -762,7 +763,7 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
     pcs[0] = en_chord_root;
     for (k = 0; k < EN_NPAD; k++)
         pcs[k + 1] = en_chord[k] % 12;
-    return en_chord_name(pcs, EN_NPAD + 1, nm);
+    return /* clean */ en_chord_name(pcs, EN_NPAD + 1, nm);
 }
 
 static void draw_ring(void){
@@ -952,7 +953,7 @@ static void draw_knobs(void)
             cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
         knob_range(k, &lo, &hi);
         v = knob_get(k);
-        caps(t, (ui.view == V_GARDEN ? (galun_trk_engine(galun_get_trk()) == 0 ? ((const char*[]){"POS","SIZE","DENS","SPRAY"})[i] : (galun_trk_engine(galun_get_trk()) == 1 ? ((const char*[]){"POS","TIME","SMTH","SHIM"})[i] : (galun_trk_engine(galun_get_trk()) == 2 ? ((const char*[]){"STRT","LEN","SPD","WOW"})[i] : ((const char*[]){"SLCE","PROB","DEC","STUT"})[i]))) : KNOB_LABEL[ui.view][i]), sizeof t);
+        caps(t, (ui.view == V_GARDEN ? (((const char*[6][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"EXC","DEC","DAMP","CHRD"},{"POS","MRPH","FOLD","SUB"}})[galun_trk_engine(galun_get_trk())][i]) : KNOB_LABEL[ui.view][i]), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
         if (k != K_CPU && hi - lo < 6) {         /* a switch: its positions as pips */
             int n = hi - lo + 1, j, pw = n > 4 ? 6 : 9, gap = 3, w0 = n * (pw + gap) - gap;
@@ -1011,7 +1012,7 @@ static struct {
 } sp;
 static char sp_buf[ANN_MAX + 1];
 static uint32_t sp_n;
-/* the chord names (en_chord_name's, after the root) in words: "m" and "M7" differ only in capitals, which
+/* the chord names (/* clean */ en_chord_name's, after the root) in words: "m" and "M7" differ only in capitals, which
  * the words file ignores */
 static const char *const CHORD_Q[][2] = {
     {"", "major"}, {"m", "minor"}, {"7", "7"}, {"M7", "major 7"}, {"m7", "minor 7"}, {"6", "6"},
