@@ -764,7 +764,7 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
     pcs[0] = en_chord_root;
     for (k = 0; k < EN_NPAD; k++)
         pcs[k + 1] = en_chord[k] % 12;
-    return /* clean */ en_chord_name(pcs, EN_NPAD + 1, nm);
+    return en_chord_name(pcs, EN_NPAD + 1, nm);
 }
 
 static void draw_ring(void){
@@ -1013,7 +1013,7 @@ static struct {
 } sp;
 static char sp_buf[ANN_MAX + 1];
 static uint32_t sp_n;
-/* the chord names (/* clean */ en_chord_name's, after the root) in words: "m" and "M7" differ only in capitals, which
+/* the chord names (en_chord_name's, after the root) in words: "m" and "M7" differ only in capitals, which
  * the words file ignores */
 static const char *const CHORD_Q[][2] = {
     {"", "major"}, {"m", "minor"}, {"7", "7"}, {"M7", "major 7"}, {"m7", "minor 7"}, {"6", "6"},
