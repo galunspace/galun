@@ -45,22 +45,22 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
 /* the screen's colours: the cover of Ambient 1: Music for Airports (1978), as the web app and the site.
  * The map's paper, its ink; the land's greens for the pad (the chord) and the scale, its rivers for the
  * bells; the bass and the pulse in darker inks. Each layer has a pale tint for the shapes at rest. */
-#define K_BG RGB(246, 238, 181)
-#define K_PANEL RGB(255, 251, 224)
-#define K_LINE RGB(208, 214, 150)
-#define K_DIM RGB(112, 106, 58)
-#define K_TEXT RGB(29, 27, 2)
-#define K_ACC RGB(64, 128, 124)          /* the accent: the page, the knob being turned, a message's word */
-#define K_BELL RGB(84, 153, 149)
-#define K_BELL_T RGB(176, 214, 206)
-#define K_PAD RGB(112, 142, 62)
-#define K_PAD_T RGB(208, 220, 146)
-#define K_PULSE RGB(70, 66, 28)
-#define K_PULSE_T RGB(214, 214, 160)
-#define K_BASS RGB(138, 128, 52)
-#define K_BASS_T RGB(222, 218, 160)
-#define K_FROST RGB(60, 132, 160)
-#define K_FROST_T RGB(170, 210, 216)
+#define K_BG RGB(0, 0, 0)
+#define K_PANEL RGB(22, 26, 34)
+#define K_LINE RGB(45, 52, 66)
+#define K_DIM RGB(120, 130, 150)
+#define K_TEXT RGB(240, 244, 252)
+#define K_ACC RGB(56, 215, 200)          /* the accent: the page, the knob being turned, a message's word */
+#define K_BELL RGB(56, 215, 200)
+#define K_BELL_T RGB(24, 70, 68)
+#define K_PAD RGB(245, 165, 35)
+#define K_PAD_T RGB(74, 52, 18)
+#define K_PULSE RGB(235, 85, 110)
+#define K_PULSE_T RGB(70, 28, 38)
+#define K_BASS RGB(145, 125, 245)
+#define K_BASS_T RGB(44, 38, 76)
+#define K_FROST RGB(95, 205, 255)
+#define K_FROST_T RGB(26, 60, 84)
 
 static struct {
     uint8_t view;
@@ -187,7 +187,7 @@ static const char *knob_name(int k)
 }
 static void knob_text(int k, char *b)
 {
-    int v = knob_get(k);
+    int v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : knob_get(k);
     if (k < P_NPARAMS) {
         en_param_text(k, v, b);
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
@@ -734,8 +734,8 @@ static void draw_header(void)
         cv_round(4, 4, w, 20, 6, K_TEXT);
         cv_text(10, 6, &FONT_B, "GALUN", K_BG);
         w += 10;                                  /* the root, then the mode, where they clear the right side */
-        if (w + text_w(&FONT_XS, EN_NOTE_NAME[proj.par[P_ROOT]]) + 4 <= x) {
-            w = cv_text(w, 8, &FONT_XS, EN_NOTE_NAME[proj.par[P_ROOT]], K_TEXT);
+        if (w + text_w(&FONT_XS, "") + 4 <= x) {
+            w = cv_text(w, 8, &FONT_XS, "", K_TEXT);
             if (w + 3 + text_w(&FONT_XS, mode_name()) + 4 <= x)
                 cv_text(w + 3, 8, &FONT_XS, mode_name(), K_DIM);
         }
@@ -921,7 +921,7 @@ static void draw_main(void)
  * square root and an arctangent per pixel). */
 static void draw_knobs(void)
 {
-    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8), i;
+    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8 | (uint32_t)galun_get_trk() << 16 | (uint32_t)galun_trk_engine(galun_get_trk()) << 20), i;
     int now_touch = plat_ms() < ui.touch_until;
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)knob_get(VIEW_KNOB[ui.view][i]));
@@ -953,7 +953,7 @@ static void draw_knobs(void)
         if (hot)
             cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
         knob_range(k, &lo, &hi);
-        v = knob_get(k);
+        v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : knob_get(k);
         caps(t, (ui.view == V_GARDEN ? (((const char*[6][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"EXC","DEC","DAMP","CHRD"},{"POS","MRPH","FOLD","SUB"}})[galun_trk_engine(galun_get_trk())][i]) : KNOB_LABEL[ui.view][i]), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
         if (k != K_CPU && hi - lo < 6) {         /* a switch: its positions as pips */
@@ -963,7 +963,7 @@ static void draw_knobs(void)
         } else if (k != K_CPU) {
             arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
         }
-        knob_text(k, t);
+        if (ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
         text_c(cx, 50, &FONT_B, t, hot ? K_ACC : K_TEXT);
     }
     cv_blit(0, KNB_Y);
@@ -1046,7 +1046,7 @@ static int sp_same(const char *a, const char *b)
 static void sp_value(int k)
 {
     char t[16];
-    knob_text(k, t);
+    if (ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
     if (k == P_DRIFT) {
         uint32_t m = 0, s = 0, i;
         for (i = 0; t[i] >= '0' && t[i] <= '9'; i++)
@@ -1115,7 +1115,7 @@ static void sp_page(int all)
     sp_cat(". Piece ");
     sp_cat("GALUN");
     sp_cat(", ");
-    sp_cat(EN_NOTE_NAME[proj.par[P_ROOT]]);
+    sp_cat("");
     sp_cat(" ");
     sp_cat(mode_name());
     if (en_ext) {
@@ -1198,7 +1198,7 @@ static void sp_piece_text(void)                /* "PIECE Departures, C# Ionian, 
     sp_cat("PIECE ");
     sp_cat("GALUN");
     sp_cat(", ");
-    sp_cat(EN_NOTE_NAME[proj.par[P_ROOT]]);
+    sp_cat("");
     sp_cat(" ");
     sp_cat(mode_name());
     sp_cat(", tempo ");
