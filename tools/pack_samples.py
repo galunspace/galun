@@ -28,7 +28,7 @@ for key, bpm in TARGET_SPECS:
         name = os.path.splitext(os.path.basename(matched[0]))[0][:11]
         raw_list.append((name, pcm16, sr, bpm))
 
-MAX_BYTES = 180 * 1024
+MAX_BYTES = 158 * 1024
 TARGET_SR = max(9500, min(16000, int(MAX_BYTES / max(1.0, total_sec))))
 print(f"Trimmed silence -> Total: {total_sec:.2f}s -> Higher SR: {TARGET_SR} Hz")
 
