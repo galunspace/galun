@@ -1,66 +1,37 @@
 import wave, glob, os, struct
 
-# 5 core samples (removed rainbow_opera & mir_vocal1) -> high SR 12-bit studio PCM!
-TARGET_SPECS = [
-    ("forms_beat",       108.5),
-    ("meatsmellmeat",     70.0),
-    ("elektron_arp",     106.0),
-    ("milkshake_osnova", 150.0),
-    ("angel_melody",     106.0),
-]
-
+SPECS = [("forms_beat", 2.212, 108.5), ("meatsmellmeat", 3.429, 70.0), ("elektron_arp", 2.264, 106.0), ("milkshake_osnova", 99.0, 150.0), ("angel_melody", 11.50, 106.0)]
 files = sorted(glob.glob("samples/*.wav"))
-raw_list = []
-total_sec = 0.0
-for key, bpm in TARGET_SPECS:
-    matched = [f for f in files if key in os.path.basename(f).lower()]
-    if not matched: continue
-    with wave.open(matched[0], 'rb') as w:
-        sr = w.getframerate()
-        nframes = w.getnframes()
-        pcm16 = list(struct.unpack(f"<{nframes}h", w.readframes(nframes)))
-        while len(pcm16) > sr // 2 and abs(pcm16[-1]) < 400:
-            pcm16.pop()
-        dur = len(pcm16) / float(sr)
-        total_sec += dur
-        name = os.path.splitext(os.path.basename(matched[0]))[0][:11]
-        raw_list.append((name, pcm16, sr, bpm))
+raw, tot = [], 0.0
+for k, ms, bpm in SPECS:
+    m = [f for f in files if k in os.path.basename(f).lower()]
+    if not m: continue
+    with wave.open(m[0], 'rb') as w:
+        sr = w.getframerate(); nf = min(w.getnframes(), int(round(sr * ms)))
+        p16 = list(struct.unpack(f"<{nf}h", w.readframes(nf)))
+        tot += len(p16) / float(sr)
+        raw.append((os.path.splitext(os.path.basename(m[0]))[0][:11], p16, sr, bpm))
 
-# 1.5 bytes per sample (12-bit studio PCM), fit cleanly inside 155 KB
-MAX_BYTES = 155 * 1024
-TARGET_SR = max(10000, min(22050, int((MAX_BYTES * 2 / 3) / max(1.0, total_sec))))
-print(f"5 core tracks ({total_sec:.2f}s) -> Studio 12-bit PCM @ {TARGET_SR} Hz")
-
-packed_bytes, meta, wave_peaks = bytearray(), [], []
-for name, pcm16, sr, bpm in raw_list:
-    nframes = len(pcm16)
-    ratio = float(sr) / float(TARGET_SR)
-    new_len = (int(nframes / ratio)) & ~1
-    pcm12 = [max(-2048, min(2047, (pcm16[min(nframes - 1, int(i * ratio))] + 8) >> 4)) for i in range(new_len)]
-    offset = len(packed_bytes)
-    for i in range(0, new_len, 2):
-        u0, u1 = pcm12[i] & 0xFFF, pcm12[i + 1] & 0xFFF
-        packed_bytes.append(u0 & 0xFF)
-        packed_bytes.append(((u0 >> 8) & 0x0F) | ((u1 & 0x0F) << 4))
-        packed_bytes.append((u1 >> 4) & 0xFF)
-    chunk = max(1, new_len // 128)
-    peaks = [min(22, int(max((abs(x) for x in pcm12[i*chunk:min(new_len,(i+1)*chunk)]), default=0) * 22 / 2048)) for i in range(128)]
-    wave_peaks.append(peaks)
-    meta.append((name, offset, new_len, TARGET_SR, bpm))
-    print(f"STUDIO 12-BIT {name}: {new_len/TARGET_SR:.2f}s @ {TARGET_SR}Hz -> {(new_len*3//2)/1024:.1f} KB")
+SR = max(10000, min(22050, int((425 * 1024 * 2 / 3) / max(1.0, tot))))
+pb, meta, wp = bytearray(), [], []
+for nm, p16, sr, bpm in raw:
+    r = float(sr) / float(SR); nl = (int(len(p16) / r)) & ~1
+    p12 = [max(-2048, min(2047, (p16[min(len(p16)-1, int(i*r))] + 8) >> 4)) for i in range(nl)]
+    off = len(pb)
+    for i in range(0, nl, 2):
+        u0, u1 = p12[i] & 0xFFF, p12[i+1] & 0xFFF
+        pb.extend([u0 & 0xFF, ((u0 >> 8) & 0x0F) | ((u1 & 0x0F) << 4), (u1 >> 4) & 0xFF])
+    ch = max(1, nl // 128)
+    wp.append([min(22, int(max((abs(x) for x in p12[i*ch:min(nl,(i+1)*ch)]), default=0)*22/2048)) for i in range(128)])
+    meta.append((nm, off, nl, SR, bpm))
+    print(f"12-BIT {nm}: {nl/SR:.2f}s @ {SR}Hz -> {(nl*3//2)/1024:.1f} KB")
 
 with open("app/dsp/galun_samples.h", "w") as out:
-    out.write("#pragma once\n#include <stdint.h>\n\n")
-    out.write(f"#define GALUN_NUM_SAMPLES {len(meta)}\n")
-    out.write("typedef struct { const char *name; uint32_t offset; uint32_t num_samples; uint16_t sr; float bpm; } galun_sample_meta_t;\n\n")
-    out.write("static const galun_sample_meta_t GALUN_META[GALUN_NUM_SAMPLES] = {\n")
-    for name, off, ns, sr, bpm in meta:
-        out.write(f'    {{"{name}", {off}u, {ns}u, {sr}u, {bpm:.2f}f}},\n')
-    out.write("};\n\nstatic const uint8_t GALUN_WAVE[GALUN_NUM_SAMPLES][128] = {\n")
-    for pk in wave_peaks:
-        out.write("    {" + ",".join(str(x) for x in pk) + "},\n")
-    out.write("};\n\nstatic const uint8_t GALUN_PCM12[" + str(len(packed_bytes)) + "] = {\n")
-    for i in range(0, len(packed_bytes), 24):
-        out.write("    " + ", ".join(f"0x{b:02x}" for b in packed_bytes[i:i+24]) + ",\n")
+    out.write(f"#pragma once\n#include <stdint.h>\n#define GALUN_NUM_SAMPLES {len(meta)}\ntypedef struct {{ const char *name; uint32_t offset; uint32_t num_samples; uint16_t sr; float bpm; }} galun_sample_meta_t;\nstatic const galun_sample_meta_t GALUN_META[GALUN_NUM_SAMPLES] = {{\n")
+    for nm, off, nl, sr, bpm in meta: out.write(f'    {{"{nm}", {off}u, {nl}u, {sr}u, {bpm:.2f}f}},\n')
+    out.write("};\nstatic const uint8_t GALUN_WAVE[GALUN_NUM_SAMPLES][128] = {\n")
+    for pk in wp: out.write("    {" + ",".join(str(x) for x in pk) + "},\n")
+    out.write(f"}};\nstatic const uint8_t GALUN_PCM12[{len(pb)}] = {{\n")
+    for i in range(0, len(pb), 24): out.write("    " + ", ".join(f"0x{b:02x}" for b in pb[i:i+24]) + ",\n")
     out.write("};\n")
-print(f"Total 12-bit Studio PCM: {len(packed_bytes)/1024:.1f} KB")
+print(f"Total 12-bit Studio PCM: {len(pb)/1024:.1f} KB")
