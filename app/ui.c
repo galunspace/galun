@@ -256,7 +256,7 @@ static int32_t accel(int role, int32_t s, int range)
 
 static void turn(int role, int k, int32_t e)
 {
-if (ui.view == V_SPACE && role >= 0 && role < 4) { int sl=galun_fx_get_sel(); galun_fx_set_val(sl,enc,galun_fx_get_val(sl,enc)+d); ui.touched=(int8_t)enc; ui.touch_until=plat_ms()+1200u; ui.sig[1]=0; ui.sig[2]=0; return; }
+if (ui.view == V_SPACE && role >= 0 && role < 4) { int sl=galun_fx_get_sel(); galun_fx_set_val(sl, role, galun_fx_get_val(sl, role) + k); ui.touched = (int8_t)role; ui.touch_until=plat_ms()+1200u; ui.sig[1]=0; ui.sig[2]=0; return; }
 
     if (ui.view == V_SPACE && role >= 0 && role < 4) {
         int slot = galun_fx_get_sel();
