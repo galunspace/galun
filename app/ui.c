@@ -3,6 +3,11 @@ extern void galun_fx_adj_sel(int d);
 extern int galun_fx_get_val(int slot, int k);
 extern void galun_fx_set_val(int slot, int k, int v);
 extern int galun_fx_is_active(int slot);
+extern int galun_fx_get_sel(void);
+extern void galun_fx_adj_sel(int d);
+extern int galun_fx_get_val(int slot, int k);
+extern void galun_fx_set_val(int slot, int k, int v);
+extern int galun_fx_is_active(int slot);
 extern int galun_trk_kval(int t, int idx);
 extern int galun_trk_kval(int t, int idx);
 #include "galun_samples.h"
@@ -251,6 +256,8 @@ static int32_t accel(int role, int32_t s, int range)
 
 static void turn(int role, int k, int32_t e)
 {
+if (ui.view == V_SPACE && enc >= 0 && enc < 4) { int sl=galun_fx_get_sel(); galun_fx_set_val(sl,enc,galun_fx_get_val(sl,enc)+d); ui.touched=(int8_t)enc; ui.touch_until=plat_ms()+1200u; ui.sig[1]=0; ui.sig[2]=0; return; }
+
     if (ui.view == V_SPACE && enc >= 0 && enc < 4) {
         int slot = galun_fx_get_sel();
         galun_fx_set_val(slot, enc, galun_fx_get_val(slot, enc) + d);
@@ -466,7 +473,7 @@ static void input(void)
             galun_fx_adj_sel(e);
             ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
         } else {
-            galun_trk_adj_scan(galun_get_trk(), e);
+            if (ui.view == V_SPACE) galun_fx_adj_sel(e); else galun_trk_adj_scan(galun_get_trk(), e);
             ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
         }
         ui.turn_t = plat_ms();
@@ -790,6 +797,8 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 }
 
 static void draw_ring(void){
+if (ui.view == V_SPACE) { static const char *const FXN[8]={"FILTER","DELAY","REVERB","CHORUS","SATUR","CRUSH","RING","FLANGER"}; int sel=galun_fx_get_sel(); text_c(120,31,&FONT_XS,"FX RACK (SELECT / FX: BLOCK)",K_DIM); for(int b=0;b<8;b++){ int32_t bx=8+(b&1)*114,by=43+(b>>1)*18; int is_s=(b==sel),on=galun_fx_is_active(b); cv_round(bx,by,110,16,3,is_s?K_ACC:(on?K_BELL_T:K_PANEL)); if(on)cv_round(bx+4,by+5,5,5,2,is_s?K_BG:K_PAD); text_c(bx+57,by+3,&FONT_XS,FXN[b],is_s?K_BG:(on?K_TEXT:K_DIM)); } return; }
+
     if (ui.view == V_SPACE) {
         static const char *const FX_NAMES[8] = {"FILTER", "DELAY", "REVERB", "CHORUS", "SATUR", "CRUSH", "RING", "FLANGER"};
         int sel = galun_fx_get_sel();
@@ -988,7 +997,7 @@ static void draw_main(void)
  * square root and an arctangent per pixel). */
 static void draw_knobs(void)
 {
-    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8 | (uint32_t)galun_fx_get_sel() << 12 | (uint32_t)galun_get_trk() << 16 | (uint32_t)galun_trk_engine(galun_get_trk()) << 20), i;
+    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8 | (uint32_t)galun_fx_get_sel() << 12 | (uint32_t)galun_fx_get_sel() << 12 | (uint32_t)galun_get_trk() << 16 | (uint32_t)galun_trk_engine(galun_get_trk()) << 20), i;
     int now_touch = plat_ms() < ui.touch_until;
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)knob_get(VIEW_KNOB[ui.view][i]));
@@ -1021,7 +1030,7 @@ static void draw_knobs(void)
             cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
         knob_range(k, &lo, &hi);
         v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : (ui.view == V_SPACE ? galun_fx_get_val(galun_fx_get_sel(), (int)i) : knob_get(k));
-        caps(t, (ui.view == V_GARDEN ? (((const char*[6][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"RATE","DPTH","BRAKE","WARM"},{"FORM","HARM","DETN","BODY"}})[galun_trk_engine(galun_get_trk())][i]) : (ui.view == V_SPACE ? (((const char*[8][4]){{"FREQ","RESO","TYPE","MIX"},{"TIME","FDBK","TONE","MIX"},{"SIZE","DEC","DAMP","MIX"},{"RATE","DPTH","WIDE","MIX"},{"DRIV","WARM","PUNCH","MIX"},{"BITS","RATE","TONE","MIX"},{"FREQ","WAVE","SHFT","MIX"},{"RATE","DPTH","FDBK","MIX"}})[galun_fx_get_sel()][i]) : KNOB_LABEL[ui.view][i])), sizeof t);
+        caps(t, (ui.view == V_GARDEN ? (((const char*[6][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"RATE","DPTH","BRAKE","WARM"},{"FORM","HARM","DETN","BODY"}})[galun_trk_engine(galun_get_trk())][i]) : (ui.view == V_SPACE ? (((const char*[8][4]){{"FREQ","RESO","TYPE","MIX"},{"TIME","FDBK","TONE","MIX"},{"SIZE","DEC","DAMP","MIX"},{"RATE","DPTH","WIDE","MIX"},{"DRIV","WARM","PUNCH","MIX"},{"BITS","RATE","TONE","MIX"},{"FREQ","WAVE","SHFT","MIX"},{"RATE","DPTH","FDBK","MIX"}})[galun_fx_get_sel()][i]) : (ui.view == V_SPACE ? (((const char*[8][4]){{"FREQ","RESO","TYPE","MIX"},{"TIME","FDBK","TONE","MIX"},{"SIZE","DEC","DAMP","MIX"},{"RATE","DPTH","WIDE","MIX"},{"DRIV","WARM","PUNCH","MIX"},{"BITS","RATE","TONE","MIX"},{"FREQ","WAVE","SHFT","MIX"},{"RATE","DPTH","FDBK","MIX"}})[galun_fx_get_sel()][i]) : KNOB_LABEL[ui.view][i]))), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
         if (k != K_CPU && hi - lo < 6) {         /* a switch: its positions as pips */
             int n = hi - lo + 1, j, pw = n > 4 ? 6 : 9, gap = 3, w0 = n * (pw + gap) - gap;
