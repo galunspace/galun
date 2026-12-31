@@ -569,13 +569,19 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             sum_l -= hp_l; sum_r -= hp_r;
         }
 
+        if (fx_lfo_amt > 0.01f) {
+            fx_lfo_phase += 0.000018f; if (fx_lfo_phase >= 1.0f) fx_lfo_phase -= 1.0f;
+            uint32_t fl_tap = 24u + (uint32_t)((0.5f + 0.5f * fm_sinf(fx_lfo_phase * 6.283185f)) * 140.0f);
+            sum_l = sum_l * 0.7f + cho_l[(cho_wr - fl_tap) & CHO_MASK] * fx_lfo_amt * 0.65f;
+            sum_r = sum_r * 0.7f + cho_r[(cho_wr - fl_tap) & CHO_MASK] * fx_lfo_amt * 0.65f;
+        }
         if (dly_amt > 0.01f || rev_amt > 0.01f) {
-            uint32_t t1 = (dly_wr - 2756u) & DLY_MASK, t2 = (dly_wr - 3959u) & DLY_MASK;
-            float fb = 0.25f + rev_amt * 0.55f;
-            dly_l[dly_wr] = sum_l + dly_r[t1] * fb;
-            dly_r[dly_wr] = sum_r + dly_l[t2] * fb;
-            float wet = dly_amt * 0.45f + rev_amt * 0.45f;
-            sum_l += dly_r[t1] * wet; sum_r += dly_l[t2] * wet;
+            uint32_t tap = (samples_per_beat >> 1) & DLY_MASK; if (tap < 512u) tap = 2205u;
+            uint32_t t1 = (dly_wr - tap) & DLY_MASK, t2 = (dly_wr - ((tap * 3u) >> 1)) & DLY_MASK;
+            float fb = 0.28f + (dly_amt > rev_amt ? dly_amt : rev_amt) * 0.54f;
+            dly_l[dly_wr] = fm_tanhf(sum_l + dly_r[t1] * fb); dly_r[dly_wr] = fm_tanhf(sum_r + dly_l[t2] * fb);
+            sum_l += dly_r[t1] * dly_amt * 0.55f + (dly_l[t2] + dly_r[(dly_wr - 1733u) & DLY_MASK]) * rev_amt * 0.25f;
+            sum_r += dly_l[t2] * dly_amt * 0.55f + (dly_r[t1] + dly_l[(dly_wr - 2111u) & DLY_MASK]) * rev_amt * 0.25f;
         }
         dly_wr = (dly_wr + 1u) & DLY_MASK;
 

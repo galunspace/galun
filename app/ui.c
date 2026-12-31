@@ -20,7 +20,7 @@ extern int galun_get_trk(void);extern void galun_set_trk(int);extern const char 
 
 /* the pages, one a layer (a button each); SELECT steps through them in this order */
 enum { V_GARDEN, V_PAD, V_BELLS, V_BASS, V_PULSE, V_SPACE, V_SETUP, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Main", "Deck A", "Deck B", "LFO", "Space", "Stereo", "Setup"};
+static const char *const VIEW_NAME[NVIEWS] = {"Track", "Env", "Arp", "LFO", "FX 1", "FX 2", "Setup"};
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO};
 enum { K_LEDS = 100, K_CPU, K_NONE };
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
@@ -28,8 +28,8 @@ static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {P_DENSITY, P_EVOLVE, P_PADTONE, P_SWING},
     {P_BRIGHT, P_SWELL, P_BTONE, P_MOTION},
     {P_DRIFT, P_HITS, P_GLIDE, P_HATS},
-    {P_ECHO, P_FIFTH, P_REVERB, P_SIZE},
-    {P_PADTONE, P_BASSOCT, P_BOCT, P_TEMPO},
+    {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
+    {P_BRIGHT, P_SWELL, P_BTONE, P_MOTION},
     {P_ROOT, P_TUNE, P_MIDI, K_LEDS},
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
@@ -37,8 +37,8 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Sample A", "Speed A", "Stereo", "WowFlut"},
     {"Sample B", "Speed B", "GrainSz", "Scatter"},
     {"LFO1 Spd", "LFO1 Amt", "LFO2 Spd", "LFO2 Amt"},
-    {"Dirt", "Echo", "Reverb", "Filter"},
-    {"Stereo", "Pitch B", "Octave", "Tempo"},
+    {"Chorus", "Filter", "Delay", "Reverb"},
+    {"Satur", "Crush", "RingMod", "Flanger"},
     {"Root", "Tune", "MIDI out", "Lights"},
 };
 
@@ -303,6 +303,9 @@ static void set_view(int v)
 
 static void button(int b)
 {
+if (b == B_FX) { set_view(ui.view == V_SPACE ? V_SETUP : V_SPACE); ui.sig[0]=0; ui.sig[1]=0; ui.sig[2]=0; return; }
+if (b == B_SEL) { set_view(V_SETUP); ui.sig[0]=0; ui.sig[1]=0; ui.sig[2]=0; return; }
+
     if (b == B_HOME) {
         if (ui.view == V_GARDEN) galun_set_trk((galun_get_trk() + 1) & 3);
         else set_view(V_GARDEN);
