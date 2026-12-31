@@ -128,13 +128,13 @@ float galun_trk_pos_norm(int t) {
     t &= 3;
     uint32_t ns = GALUN_META[T[t].sample % GALUN_NUM_SAMPLES].num_samples;
     if (!ns) return 0.0f;
-    float p = T[t].pos;
     if (T[t].engine == 0 || T[t].engine == 1) {
-        p += (float)T[t].k[0] * 0.01f * (float)ns;
+        float p = (float)T[t].k[0] * 0.01f * (float)ns + T[t].pos;
         while (p >= (float)ns) p -= (float)ns;
         while (p < 0.0f) p += (float)ns;
+        return p / (float)ns;
     }
-    return p / (float)ns;
+    return T[t].pos / (float)ns;
 }
 void galun_trk_cycle_eng(int t, int dir) {
     t &= 3;
@@ -148,8 +148,14 @@ static uint8_t FX_PAR[8][4] = {{50,15,0,0},{50,45,65,0},{65,60,50,0},{35,50,75,0
 int galun_fx_get_sel(void) { return FX_SEL & 7; }
 void galun_fx_adj_sel(int d) { FX_SEL = (uint8_t)((FX_SEL + (d >= 0 ? 1 : 7)) & 7); }
 int galun_fx_get_val(int slot, int k) { return FX_PAR[slot & 7][k & 3]; }
-void galun_fx_set_val(int slot, int k, int v) { if (v < 0) v = 0; if (v > 100) v = 100; FX_PAR[slot & 7][k & 3] = (uint8_t)v; }
-int galun_fx_is_active(int slot) { return FX_PAR[slot & 7][3] > 2; }
+static uint8_t FX_ON[8] = {0}, FX_MEM_MIX[8] = {65,50,50,55,60,50,50,55};
+void galun_fx_set_val(int slot, int k, int v) { if (v < 0) v = 0; if (v > 100) v = 100; FX_PAR[slot & 7][k & 3] = (uint8_t)v; if ((k & 3) == 3) { FX_ON[slot & 7] = (v > 2) ? 1 : 0; if (v > 2) FX_MEM_MIX[slot & 7] = (uint8_t)v; } }
+int galun_fx_is_active(int slot) { return FX_ON[slot & 7]; }
+void galun_fx_toggle(int slot) {
+    slot &= 7;
+    if (FX_ON[slot]) { FX_ON[slot] = 0; if (FX_PAR[slot][3] > 2) FX_MEM_MIX[slot] = FX_PAR[slot][3]; FX_PAR[slot][3] = 0; }
+    else { FX_ON[slot] = 1; if (FX_PAR[slot][3] <= 2) FX_PAR[slot][3] = FX_MEM_MIX[slot]; }
+}
 
 void galun_trk_cycle_smp(int t, int dir) {
     t &= 3;
@@ -237,7 +243,7 @@ void en_init(void) {
         T[t].engine = (t == 0) ? 2u : (t == 1 ? 0u : (t == 2 ? 1u : 3u));
         T[t].sync = 2u;
         T[t].mute = (t == 0) ? 0u : 1u;
-        T[t].scan = 50;
+        T[t].scan = (T[t].engine == 2) ? 50 : 0;
         T[t].pitch_semi = 0; T[t].pitch_cents = 0; T[t].pan = 0;
         T[t].vol = 90;
                 uint8_t dk[6][4]={{35,45,65,30},{20,30,65,50},{0,100,50,0},{50,50,75,0},{45,60,0,30},{50,45,35,60}};for(int e=0;e<6;e++)for(int j=0;j<4;j++)T[t].k_eng[e][j]=dk[e][j];for(int j=0;j<4;j++)T[t].k[j]=dk[T[t].engine][j];
@@ -260,9 +266,9 @@ void en_init(void) {
         for (int r = 0; r < 256; r++) T[t].reso_buf[r] = 0.0f;
     }
     T[1].sample = (uint8_t)(GALUN_NUM_SAMPLES > 6 ? 6 : 1);
-    T[1].k[0] = 35; T[1].k[1] = 45; T[1].k[2] = 60; T[1].k[3] = 30; T[1].scan = 50;
+    T[1].k[0] = 35; T[1].k[1] = 45; T[1].k[2] = 60; T[1].k[3] = 30; T[1].scan = 0;
     T[2].sample = (uint8_t)(GALUN_NUM_SAMPLES > 5 ? 5 : 2);
-    T[2].k[0] = 20; T[2].k[1] = 25; T[2].k[2] = 65; T[2].k[3] = 50; T[2].scan = 50;
+    T[2].k[0] = 20; T[2].k[1] = 25; T[2].k[2] = 65; T[2].k[3] = 50; T[2].scan = 0;
     for (int g = 0; g < MAX_GRAINS; g++) grains[g].active = 0;
     for (uint32_t i = 0; i < CHO_LEN; i++) { cho_l[i] = 0.0f; cho_r[i] = 0.0f; }
     for (uint32_t i = 0; i < DLY_LEN; i++) { dly_l[i] = 0.0f; dly_r[i] = 0.0f; }
@@ -274,7 +280,7 @@ void en_set(int param, int value) {
     if (param < 0 || param >= P_NPARAMS) return;
     P[param] = (int16_t)value;
     int trk = galun_get_trk();
-    if (param >= P_PAD && param <= P_PULSE) { T[trk].k[param - P_PAD] = (uint8_t)value; T[trk].k_eng[T[trk].engine][param - P_PAD] = (uint8_t)value; }
+    if (param >= P_PAD && param <= P_PULSE) { T[trk].k[param - P_PAD] = (uint8_t)value; T[trk].k_eng[T[trk].engine][param - P_PAD] = (uint8_t)value; if (param == P_PAD && (T[trk].engine == 0 || T[trk].engine == 1)) T[trk].pos = 0.0f; }
     if (param >= P_DENSITY && param <= P_HITS) T[trk].env[param - P_DENSITY] = (uint8_t)value;
 }
 
@@ -292,7 +298,11 @@ void en_pool(uint32_t pool) {
             T[trk].pos = (float)((found % slices) * (ns / (uint32_t)slices));
         } else {
             T[trk].pitch_semi = (int8_t)(found - 7); /* Key 0 (F) = -7, Key 7 (C) = 0 native pitch! */
-            if (T[trk].engine == 2) T[trk].pos = (float)(T[trk].k[0] * 0.01f * ns);
+            if (T[trk].engine == 2) {
+                float st = (float)T[trk].k[0] * 0.01f * (float)ns;
+                float ln = (float)(T[trk].k[1] < 2 ? 2 : T[trk].k[1]) * 0.01f * (float)ns;
+                T[trk].pos = (T[trk].scan < 0) ? (st + ln - 1.0f) : st;
+            }
         }
         T[trk].env_stage = 1; T[trk].env_val = 1.0f;
         if (seq_rec_mode && T[trk].seq_len < 16) {
@@ -418,7 +428,13 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 if (en_frozen || (!en_playing && active_key < 0)) spd = 0.0f;
                 float wow = (float)tr->k[3] * 0.0002f * fm_sinf(tr->lfo_phase * 18.0f);
                 tr->pos += sr_ratio * sync_mult * pitch_mult * (spd + wow + lfo_v * 0.3f);
-                if (tr->pos >= end_s || tr->pos < start_s) tr->pos = start_s;
+                if (spd >= 0.0f) {
+                    if (tr->pos >= end_s) tr->pos = start_s + (tr->pos - end_s);
+                    if (tr->pos < start_s) tr->pos = start_s;
+                } else {
+                    if (tr->pos < start_s) tr->pos = end_s - 1.0f - (start_s - tr->pos);
+                    if (tr->pos >= end_s) tr->pos = end_s - 1.0f;
+                }
 
                 float s = read_pcm_lerp(tr->sample, tr->pos);
                 if (tr->k[3] > 5) {
