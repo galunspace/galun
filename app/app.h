@@ -19,7 +19,7 @@
  * the pieces) */
 enum { OBJ_PROJ, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u}
-#define PROJ_MAGIC 0x344C4147u           /* "ENO1" */
+#define PROJ_MAGIC 0x354C4147u           /* "ENO1" */
 #define PROJ_FORMAT 4u                   /* 4: the bass's and the pulse's own settings (3 is carried over;
                                           * older formats give the recipes) */
 #define NPIECES EN_NPIECES
