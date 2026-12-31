@@ -10,7 +10,7 @@ for k, ms, bpm in SPECS:
         sr = w.getframerate(); nf = min(w.getnframes(), int(round(sr * ms)))
         p16 = list(struct.unpack(f"<{nf}h", w.readframes(nf)))
         tot += len(p16) / float(sr)
-        raw.append((os.path.splitext(os.path.basename(m[0]))[0][:11], p16, sr, bpm))
+        raw.append((os.path.splitext(os.path.basename(m[0]))[0][:16], p16, sr, bpm))
 
 SR = max(10000, min(22050, int((425 * 1024 * 2 / 3) / max(1.0, tot))))
 pb, meta, wp = bytearray(), [], []

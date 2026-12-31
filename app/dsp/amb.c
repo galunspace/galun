@@ -20,7 +20,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
-const char *const GALUN_ENG_NAME[7] = {"GRAIN", "STRETCH", "LOOP", "SLICE", "DUB", "CHOP", "VOCODER"};
+const char *const GALUN_ENG_NAME[5] = {"GRAIN", "STRETCH", "LOOP", "SLICE", "VOCODER"};
 const char *const GALUN_SYNC_NAME[3] = {"1 BAR", "1/4", "FREE"};
 
 typedef struct {
@@ -34,7 +34,7 @@ typedef struct {
     int8_t pan;         /* -50 .. +50 */
     uint8_t vol;        /* 0 .. 100 */
     uint8_t k[4];
-    uint8_t k_eng[7][4];
+    uint8_t k_eng[5][4];
     uint8_t env[4];     /* A, D, S, R */
     uint8_t lfo_spd;    /* 0 .. 100 */
     uint8_t lfo_amt;    /* 0 .. 100 */
@@ -66,7 +66,7 @@ static uint32_t grain_cnt = 0, rng_s = 0x9E3779B9u;
 static int16_t P[P_NPARAMS];
 static int active_key = -1;
 static uint8_t seq_rec_mode = 0;
-static uint16_t held_keys_mask = 0;
+static uint32_t held_keys_mask = 0;
 static uint32_t clock_samples = 0;
 
 #define CHO_LEN 1024u
@@ -109,11 +109,11 @@ void galun_set_trk(int idx) {
         P[P_DENSITY + i] = T[idx].env[i];
     }
 }
-const char *galun_trk_eng_name(int t) { return GALUN_ENG_NAME[T[t & 3].engine % 7]; }
+const char *galun_trk_eng_name(int t) { return GALUN_ENG_NAME[T[t & 3].engine % 5]; }
 const char *galun_trk_smp_name(int t) { return GALUN_META[T[t & 3].sample % GALUN_NUM_SAMPLES].name; }
 const char *galun_trk_sync_name(int t) { return GALUN_SYNC_NAME[T[t & 3].sync % 3]; }
 int galun_trk_sample(int t) { return T[t & 3].sample % GALUN_NUM_SAMPLES; }
-int galun_trk_engine(int t) { return T[t & 3].engine % 7; }
+int galun_trk_engine(int t) { return T[t & 3].engine % 5; }
 int galun_trk_mute(int t) { return T[t & 3].mute; }
 int galun_trk_scan(int t) { return T[t & 3].scan; }
 int galun_trk_pitch(int t) { return T[t & 3].pitch_semi; }
@@ -125,8 +125,16 @@ int galun_is_seq_rec(void) { return seq_rec_mode; }
 int galun_trk_seq_on(int t) { return T[t & 3].seq_on; }
 int galun_trk_arp_on(int t) { return T[t & 3].arp_on; }
 float galun_trk_pos_norm(int t) {
-    uint32_t ns = GALUN_META[T[t & 3].sample % GALUN_NUM_SAMPLES].num_samples;
-    return ns ? (T[t & 3].pos / (float)ns) : 0.0f;
+    t &= 3;
+    uint32_t ns = GALUN_META[T[t].sample % GALUN_NUM_SAMPLES].num_samples;
+    if (!ns) return 0.0f;
+    float p = T[t].pos;
+    if (T[t].engine == 0 || T[t].engine == 1) {
+        p += (float)T[t].k[0] * 0.01f * (float)ns;
+        while (p >= (float)ns) p -= (float)ns;
+        while (p < 0.0f) p += (float)ns;
+    }
+    return p / (float)ns;
 }
 void galun_trk_cycle_eng(int t, int dir) {
     t &= 3;
@@ -224,7 +232,7 @@ void en_init(void) {
         T[t].scan = 50;
         T[t].pitch_semi = 0; T[t].pitch_cents = 0; T[t].pan = 0;
         T[t].vol = 90;
-                uint8_t dk[7][4]={{35,45,65,30},{20,30,65,50},{0,100,50,0},{50,50,75,0},{45,65,55,50},{5,60,0,75},{40,65,50,35}};for(int e=0;e<7;e++)for(int j=0;j<4;j++)T[t].k_eng[e][j]=dk[e][j];for(int j=0;j<4;j++)T[t].k[j]=dk[T[t].engine][j];
+                uint8_t dk[5][4]={{35,45,65,30},{20,30,65,50},{0,100,50,0},{50,50,75,0},{40,65,50,35}};for(int e=0;e<5;e++)for(int j=0;j<4;j++)T[t].k_eng[e][j]=dk[e][j];for(int j=0;j<4;j++)T[t].k[j]=dk[T[t].engine][j];
         uint8_t def_k[6][4] = {
             {35, 45, 65, 30},  /* 0: GRAIN (Pos, Size, Dens, Spray) */
             {20, 30, 65, 50},  /* 1: STRETCH (Pos, Time, Smth, Shim) */
@@ -263,15 +271,15 @@ void en_set(int param, int value) {
 }
 
 void en_pool(uint32_t pool) {
-    held_keys_mask = (uint16_t)(pool & 0xFFFFu);
+    held_keys_mask = pool & 0x07FFFFFFu;
     int found = -1;
-    for (int k = 23; k >= 0; k--) {
+    for (int k = 26; k >= 0; k--) {
         if (pool & (1u << k)) { found = k; break; }
     }
     if (found >= 0 && found != active_key) {
         int trk = galun_get_trk();
         uint32_t ns = GALUN_META[T[trk].sample % GALUN_NUM_SAMPLES].num_samples;
-        if (T[trk].engine == 3 || T[trk].engine == 5) {
+        if (T[trk].engine == 3) {
             int slices = (T[trk].engine == 5) ? 16 : (4 + (T[trk].k[0] * 12) / 100);
             T[trk].pos = (float)((found % slices) * (ns / (uint32_t)slices));
         } else {
@@ -369,7 +377,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             }
 
             const galun_sample_meta_t *m = &GALUN_META[tr->sample % GALUN_NUM_SAMPLES];
-            float sr_ratio = (float)m->sr * (0.5f / 44100.0f);
+            float sr_ratio = (float)m->sr * (0.72f / 44100.0f);
             float sync_mult = (tr->sync < 2 && m->bpm > 10.0f) ? (bpm / m->bpm) : 1.0f;
             float pitch_mult = fm_exp2f(((float)tr->pitch_semi + (float)tr->pitch_cents * 0.01f + (float)P[P_BOCT] * 12.0f) * (1.0f / 12.0f));
 
@@ -402,8 +410,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 if (en_frozen || (!en_playing && active_key < 0)) spd = 0.0f;
                 float wow = (float)tr->k[3] * 0.0002f * fm_sinf(tr->lfo_phase * 18.0f);
                 tr->pos += sr_ratio * sync_mult * pitch_mult * (spd + wow + lfo_v * 0.3f);
-                if (tr->pos >= end_s) tr->pos = start_s + (tr->pos - end_s);
-                if (tr->pos < start_s) tr->pos = end_s - (start_s - tr->pos);
+                if (tr->pos >= end_s || tr->pos < start_s) tr->pos = start_s;
 
                 float s = read_pcm_lerp(tr->sample, tr->pos);
                 if (tr->k[3] > 5) {
@@ -500,42 +507,8 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 tr->env_val *= dec;
                 sig_l = sig_r = read_pcm_lerp(tr->sample, tr->pos) * tr->env_val;
             }
-            else if (tr->engine == 4) {
-                /* ENGINE 4: DUB (Tape Dub Delay: K1=Time, K2=Fdbk, K3=Tone, K4=PitchShift) */
-                float dir = (tr->scan < 0 ? -1.0f : (tr->scan == 0 ? 0.0f : ((float)tr->scan / 50.0f)));
-                if (en_frozen || (!en_playing && active_key < 0)) dir = 0.0f;
-                tr->pos += sr_ratio * pitch_mult * dir;
-                while (tr->pos >= (float)m->num_samples) tr->pos -= (float)m->num_samples;
-                while (tr->pos < 0.0f) tr->pos += (float)m->num_samples;
-                float dry = read_pcm_lerp(tr->sample, tr->pos);
-
-                uint32_t d_tap = 200u + (uint32_t)tr->k[0] * 38u;
-                float fdbk = (float)tr->k[1] * 0.0088f;
-                float tone = 0.1f + (float)tr->k[2] * 0.0085f;
-                float wet = dly_l[(dly_wr - d_tap) & DLY_MASK];
-                tr->reso_lp += tone * (wet - tr->reso_lp);
-                float dub_out = dry + tr->reso_lp * fdbk;
-                dly_l[dly_wr] = fm_tanhf(dub_out * (0.8f + (float)tr->k[3] * 0.01f));
-                sig_l = sig_r = dry * 0.7f + tr->reso_lp * 0.65f;
-            }
-            else if (tr->engine == 5) {
-                /* ENGINE 5: CHOP (MPC Pad Chops: K1=Atk, K2=Dec, K3=Rev, K4=Tone) */
-                float rev = (tr->k[2] > 50 || tr->scan < 0) ? -1.0f : 1.0f;
-                if (en_frozen || (!en_playing && active_key < 0)) rev = 0.0f;
-                tr->pos += sr_ratio * pitch_mult * rev;
-                while (tr->pos >= (float)m->num_samples) tr->pos -= (float)m->num_samples;
-                while (tr->pos < 0.0f) tr->pos += (float)m->num_samples;
-                float dec_rate = 0.9992f + (float)tr->k[1] * 0.0000079f;
-                if (active_key < 0 && !en_playing) tr->env_val *= dec_rate;
-                else if (tr->env_val < 1.0f) tr->env_val += 0.005f + (100 - tr->k[0]) * 0.001f;
-                if (tr->env_val > 1.0f) tr->env_val = 1.0f;
-                float raw_c = read_pcm_lerp(tr->sample, tr->pos) * tr->env_val;
-                float flt = 0.15f + (float)tr->k[3] * 0.0085f;
-                tr->reso_lp += flt * (raw_c - tr->reso_lp);
-                sig_l = sig_r = tr->reso_lp;
-            }
             else {
-                /* ENGINE 6: VOCODER (Formant + Resonator: K1=Formant, K2=Reso, K3=Talk, K4=Chord) */
+                /* ENGINE 4: VOCODER (Formant + Resonator: K1=Formant, K2=Reso, K3=Talk, K4=Chord) */
                 float dir = (tr->scan < 0 ? -1.0f : (tr->scan == 0 ? 0.0f : ((float)tr->scan / 50.0f)));
                 if (en_frozen || (!en_playing && active_key < 0)) dir = 0.0f;
                 tr->pos += sr_ratio * dir;
@@ -543,7 +516,6 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
                 while (tr->pos < 0.0f) tr->pos += (float)m->num_samples;
                 float exc = read_pcm_lerp(tr->sample, tr->pos);
 
-                /* Formant vowel shift via modulated resonator taps */
                 float form_shift = 0.5f + (float)tr->k[0] * 0.015f + ((float)tr->k[2] * 0.004f) * fm_sinf(tr->lfo_phase * 6.283185f);
                 uint8_t d1 = (uint8_t)(180.0f / (pitch_mult * form_shift));
                 if (d1 < 14u) d1 = 14u; if (d1 > 240u) d1 = 240u;
