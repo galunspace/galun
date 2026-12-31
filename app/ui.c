@@ -736,7 +736,7 @@ static void draw_header(void)
         cv_text(10, 6, &FONT_B, "GALUN", K_BG);
         {
             int e_id = galun_trk_engine(galun_get_trk());
-            uint16_t ec = (e_id == 0) ? K_ACC : (e_id == 1 ? K_FROST : (e_id == 2 ? K_PAD : (e_id == 3 ? K_PULSE : K_BASS)));
+            uint16_t ec = (e_id == 0) ? K_ACC : (e_id == 1 ? K_FROST : (e_id == 2 ? K_PAD : (e_id == 3 ? K_PULSE : (e_id == 4 ? K_BASS : (e_id == 5 ? K_PAD : K_FROST)))));
             text_c(114, 6, &FONT_B, galun_trk_eng_name(galun_get_trk()), ec);
         }
     }
@@ -769,7 +769,7 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 
 static void draw_ring(void){
     int trk = galun_get_trk(), smp = galun_trk_sample(trk), eng = galun_trk_engine(trk);
-    uint16_t col = (eng == 0) ? K_ACC : (eng == 1 ? K_FROST : (eng == 2 ? K_PAD : (eng == 3 ? K_PULSE : K_BASS)));
+    uint16_t col = (eng == 0) ? K_ACC : (eng == 1 ? K_FROST : (eng == 2 ? K_PAD : (eng == 3 ? K_PULSE : (eng == 4 ? K_BASS : (eng == 5 ? K_PAD : K_FROST)))));
 
     /* Row 1 (y=31): Compact Track pills T1..T4 on the left + Sample name on the right */
     for (int t = 0; t < 4; t++) {
@@ -984,7 +984,7 @@ static void draw_knobs(void)
             cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
         knob_range(k, &lo, &hi);
         v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : knob_get(k);
-        caps(t, (ui.view == V_GARDEN ? (((const char*[6][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"EXC","DEC","DAMP","CHRD"},{"POS","MRPH","FOLD","SUB"}})[galun_trk_engine(galun_get_trk())][i]) : KNOB_LABEL[ui.view][i]), sizeof t);
+        caps(t, (ui.view == V_GARDEN ? (((const char*[7][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"TIME","FDBK","TONE","PTCH"},{"ATK","DEC","REV","TONE"},{"FORM","RESO","TALK","CHRD"}})[galun_trk_engine(galun_get_trk())][i]) : KNOB_LABEL[ui.view][i]), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
         if (k != K_CPU && hi - lo < 6) {         /* a switch: its positions as pips */
             int n = hi - lo + 1, j, pw = n > 4 ? 6 : 9, gap = 3, w0 = n * (pw + gap) - gap;
