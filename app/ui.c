@@ -424,9 +424,10 @@ static void input(void)
     }
     ch = keys ^ ui.keys;
     ui.keys = keys;
-    for (i = 0; i < NKEYS; i++)
-        if ((ch & keys) >> i & 1u)
-            toggle_note((int)((5u + i) % 12u));  /* key 0 is F3 */
+    if (ch) {
+        en_pool(keys);
+        ui.sig[1] = 0;
+    }
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     midi_in();
