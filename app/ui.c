@@ -329,11 +329,8 @@ static void button(int b)
         else set_view(V_SPACE);
         ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return;
     }
-    if (b == B_EDIT && ui.view == V_SPACE) {
-        galun_fx_toggle(galun_fx_get_sel());
-        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return;
-    }
 
+    if (b == B_EDIT && ui.view == V_SPACE) { galun_fx_toggle(galun_fx_get_sel()); ui.sig[0]=0; ui.sig[1]=0; ui.sig[2]=0; return; }
     if (b == B_HOME) {
         if (ui.view == V_GARDEN) galun_set_trk((galun_get_trk() + 1) & 3);
         else set_view(V_GARDEN);
@@ -475,16 +472,77 @@ static void input(void)
                 say("TEMPO", t);
             }
         } else if (ui.view == V_SPACE) {
-        static const char *const FXN[8] = {"FILTER", "DELAY", "REVERB", "CHORUS", "SATUR", "CRUSH", "RING", "FLANGER"};
-        int sel = galun_fx_get_sel();
-        for (int b = 0; b < 8; b++) {
-            int col_i = b & 1, row_i = b >> 1;
-            int32_t bx = 6 + col_i * 116, by = 31 + row_i * 22, bw = 112, bh = 20;
-            int is_s = (b == sel), on = galun_fx_is_active(b);
-            cv_round(bx, by, bw, bh, 4, is_s ? K_ACC : (on ? K_BELL_T : K_PANEL));
-            cv_text(bx + 7, by + 5, &FONT_S, FXN[b], is_s ? K_BG : (on ? K_TEXT : K_DIM));
-            cv_text(bx + bw - 26, by + 6, &FONT_XS, on ? "ON" : "OFF", is_s ? K_BG : (on ? K_PAD : K_DIM));
+            galun_fx_adj_sel(e);
+            ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
+        } else {
+            if (ui.view == V_SPACE) galun_fx_adj_sel(e); else galun_trk_adj_scan(galun_get_trk(), e);
+            ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
         }
+        ui.turn_t = plat_ms();
+    }
+    if ((e = plat_enc(EN_ALGO)) != 0) {
+        galun_trk_cycle_eng(galun_get_trk(), e);
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
+    }
+    if ((e = plat_enc(EN_PRESET)) != 0) {
+        galun_trk_cycle_smp(galun_get_trk(), e);
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; ui.turn_t = plat_ms();
+    }
+    if ((btn >> B_SAVE & 1u) && !ui.reset_done && plat_ms() - ui.down_t[B_SAVE] > RESET_HOLD) {
+        ui.reset_done = 1;                     /* held: the piece back to its recipe (not saved) */
+        ui.btn_used |= 1u << B_SAVE;
+        ui.help = 0;
+        project_piece_reset();
+        project_apply();
+        en_regrow();
+        say("RESET", "GALUN");
+        mark_dirty();
+    }
+    for (i = 0; i < 4; i++)
+        if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
+            turn(EN_K1 + (int)i, VIEW_KNOB[ui.view][i], e);
+            ui.touched = (int8_t)i;
+            ui.touch_until = plat_ms() + 1200u;
+            ui.act_t = ui.turn_t = plat_ms();
+        }
+    help_tick(btn, keys);
+}
+
+/* ------------------------------------------------------------- screen --- */
+/* three bands: the header (28 px), the garden (144), the knobs (68) */
+#define HDR_H 28
+#define MAIN_Y 28
+#define MAIN_H 144
+#define KNB_Y 172
+#define KNB_H 68
+
+static uint32_t hash(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
+
+/* a rectangle with rounded corners (radius r, up to 6) */
+static void cv_round(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
+{
+    static const uint8_t IN[7][6] = {{0}, {1}, {1, 0}, {2, 1, 0}, {2, 1, 0, 0}, {3, 2, 1, 0, 0}, {4, 2, 1, 1, 0, 0}};
+    int32_t j;
+    if (r > 6)
+        r = 6;
+    if (r > h / 2)
+        r = h / 2;
+    cv_rect(x, y + r, w, h - 2 * r, c);
+    for (j = 0; j < r; j++) {
+        int32_t d = IN[r][j];
+        cv_rect(x + d, y + j, w - 2 * d, 1, c);
+        cv_rect(x + d, y + h - 1 - j, w - 2 * d, 1, c);
+    }
+}
+
+/* a filled circle of radius r (0..6) centred on (cx, cy): HW[r][d] is the half width d rows from the middle */
+static void cv_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    static const uint8_t HW[7][7] = {{0}, {1, 0}, {2, 1, 0}, {3, 2, 2, 0}, {4, 4, 3, 2, 0}, {5, 5, 4, 4, 3, 0},
+                                     {6, 6, 5, 5, 4, 3, 0}};
+    int32_t j;
+    if (r <= 0) {
+        cv_rect(cx, cy, 1, 1, c);
         return;
     }
     if (r > 6)
@@ -741,7 +799,7 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 }
 
 static void draw_ring(void){
-if (ui.view == V_SPACE) { static const char *const FXN[8]={"FILTER","DELAY","REVERB","CHORUS","SATUR","CRUSH","RING","FLANGER"}; int sel=galun_fx_get_sel(); text_c(120,31,&FONT_XS,"FX RACK (SELECT / FX: BLOCK)",K_DIM); for(int b=0;b<8;b++){ int32_t bx=8+(b&1)*114,by=43+(b>>1)*18; int is_s=(b==sel),on=galun_fx_is_active(b); cv_round(bx,by,110,16,3,is_s?K_ACC:(on?K_BELL_T:K_PANEL)); if(on)cv_round(bx+4,by+5,5,5,2,is_s?K_BG:K_PAD); text_c(bx+57,by+3,&FONT_XS,FXN[b],is_s?K_BG:(on?K_TEXT:K_DIM)); } return; }
+if (ui.view == V_SPACE) { static const char *const FXN[8]={"FILTER","DELAY","REVERB","CHORUS","SATUR","CRUSH","RING","FLANGER"}; int sel=galun_fx_get_sel(); for(int b=0;b<8;b++){ int32_t bx=6+(b&1)*116,by=31+(b>>1)*22; int is_s=(b==sel),on=galun_fx_is_active(b); cv_round(bx,by,112,20,4,is_s?K_ACC:(on?K_BELL_T:K_PANEL)); cv_text(bx+7,by+5,&FONT_S,FXN[b],is_s?K_BG:(on?K_TEXT:K_DIM)); cv_text(bx+86,by+6,&FONT_XS,on?"ON":"OFF",is_s?K_BG:(on?K_PAD:K_DIM)); } return; }
 
     if (ui.view == V_SPACE) {
         static const char *const FX_NAMES[8] = {"FILTER", "DELAY", "REVERB", "CHORUS", "SATUR", "CRUSH", "RING", "FLANGER"};
