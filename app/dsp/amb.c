@@ -287,6 +287,9 @@ void en_set(int param, int value) {
 }
 
 void en_pool(uint32_t pool) {
+    static uint32_t boot_t = 0;
+    if (!boot_t) boot_t = plat_ms() ? plat_ms() : 1u;
+    if ((uint32_t)(plat_ms() - boot_t) < 600u) { active_key = -1; held_keys_mask = 0; return; }
     held_keys_mask = pool & 0x07FFFFFFu;
     int found = -1;
     for (int k = 26; k >= 0; k--) {
@@ -326,7 +329,7 @@ void en_freeze(int on) { en_frozen = (uint8_t)(on ? 1 : 0); }
 void en_seed(uint32_t s) { if (s) rng_s ^= s; }
 void en_panic(void) { en_playing = 0; }
 void en_regrow(void) { for (int t = 0; t < NTRK; t++) T[t].pos = 0.0f; }
-void en_clock(int msg) { if (msg == EN_CLK_START) en_playing = 1; else if (msg == EN_CLK_STOP) en_playing = 0; }
+void en_clock(int msg) { if (msg == EN_CLK_STOP) { en_playing = 0; active_key = -1; } }
 uint32_t en_euclid(int k, int n, int rot) { (void)k; (void)n; (void)rot; return 0x5555u; }
 int en_scale(uint32_t pool, int *steps) { int c = 0; for (int i = 0; i < 12; i++) if (pool & (1u << i)) steps[c++] = i; return c; }
 int en_chord_tones(uint32_t pool, int root, int deg, int *pcs) { (void)pool; (void)deg; pcs[0] = root % 12; pcs[1] = (root + 4) % 12; pcs[2] = (root + 7) % 12; return 3; }
