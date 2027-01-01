@@ -801,7 +801,6 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 
 static void draw_ring(void){
 if (ui.view == V_SPACE) { static const char *const FXN[8]={"FILTER","DELAY","REVERB","CHORUS","SATUR","CRUSH","RING","FLANGER"}; int sel=galun_fx_get_sel(); for(int b=0;b<8;b++){ int32_t bx=6+(b&1)*116,by=31+(b>>1)*22; int is_s=(b==sel),on=galun_fx_is_active(b); cv_round(bx,by,112,20,4,is_s?K_ACC:(on?K_BELL_T:K_PANEL)); cv_text(bx+7,by+5,&FONT_S,FXN[b],is_s?K_BG:(on?K_TEXT:K_DIM)); cv_text(bx+86,by+6,&FONT_XS,on?"ON":"OFF",is_s?K_BG:(on?K_PAD:K_DIM)); } return; }
-    }
 
     int trk = galun_get_trk(), smp = galun_trk_sample(trk), eng = galun_trk_engine(trk);
     uint16_t col = (eng == 0) ? K_ACC : (eng == 1 ? K_FROST : (eng == 2 ? K_PAD : (eng == 3 ? K_PULSE : (eng == 4 ? K_BASS : K_FROST))));
