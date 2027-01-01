@@ -11,7 +11,6 @@
 #define APP_TAGLINE "GRANULAR LOOPER & FX"
 #define APP_SPLASH_BG 0x0000u
 #define APP_SPLASH_FG 0x3EB9u
-#define APP_SPLASH_TAG 0x8410u
 
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #ifdef APP_VERSION                       /* a release build passes its own (tools/build.py --release) */

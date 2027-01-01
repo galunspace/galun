@@ -801,20 +801,6 @@ static const char *chord_now(char *nm)          /* the chord's name, as the gard
 
 static void draw_ring(void){
 if (ui.view == V_SPACE) { static const char *const FXN[8]={"FILTER","DELAY","REVERB","CHORUS","SATUR","CRUSH","RING","FLANGER"}; int sel=galun_fx_get_sel(); for(int b=0;b<8;b++){ int32_t bx=6+(b&1)*116,by=31+(b>>1)*22; int is_s=(b==sel),on=galun_fx_is_active(b); cv_round(bx,by,112,20,4,is_s?K_ACC:(on?K_BELL_T:K_PANEL)); cv_text(bx+7,by+5,&FONT_S,FXN[b],is_s?K_BG:(on?K_TEXT:K_DIM)); cv_text(bx+86,by+6,&FONT_XS,on?"ON":"OFF",is_s?K_BG:(on?K_PAD:K_DIM)); } return; }
-
-    if (ui.view == V_SPACE) {
-        static const char *const FX_NAMES[8] = {"FILTER", "DELAY", "REVERB", "CHORUS", "SATUR", "CRUSH", "RING", "FLANGER"};
-        int sel = galun_fx_get_sel();
-        text_c(120, 31, &FONT_XS, "FX RACK (SELECT / FX: BLOCK)", K_DIM);
-        for (int b = 0; b < 8; b++) {
-            int col_i = b & 1, row_i = b >> 1;
-            int32_t bx = 8 + col_i * 114, by = 43 + row_i * 18, bw = 110, bh = 16;
-            int is_s = (b == sel), is_on = galun_fx_is_active(b);
-            cv_round(bx, by, bw, bh, 3, is_s ? K_ACC : (is_on ? K_BELL_T : K_PANEL));
-            if (is_on) cv_round(bx + 4, by + 5, 5, 5, 2, is_s ? K_BG : K_PAD);
-            text_c(bx + bw / 2 + 2, by + 3, &FONT_XS, FX_NAMES[b], is_s ? K_BG : (is_on ? K_TEXT : K_DIM));
-        }
-        return;
     }
 
     int trk = galun_get_trk(), smp = galun_trk_sample(trk), eng = galun_trk_engine(trk);
