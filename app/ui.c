@@ -257,11 +257,11 @@ static int32_t accel(int role, int32_t s, int range)
 
 static void turn(int role, int k, int32_t e)
 {
-if (ui.view == V_SPACE && role >= 0 && role < 4) { int sl=galun_fx_get_sel(); galun_fx_set_val(sl, role, galun_fx_get_val(sl, role) + k); ui.touched = (int8_t)role; ui.touch_until=plat_ms()+1200u; ui.sig[1]=0; ui.sig[2]=0; return; }
-
     if (ui.view == V_SPACE && role >= 0 && role < 4) {
+        if (!e) return;
         int slot = galun_fx_get_sel();
-        galun_fx_set_val(slot, role, galun_fx_get_val(slot, role) + k);
+        int step = accel(role, e, 100);
+        galun_fx_set_val(slot, role, galun_fx_get_val(slot, role) + step);
         ui.touched = (int8_t)role; ui.touch_until = plat_ms() + 1200u;
         ui.sig[1] = 0; ui.sig[2] = 0;
         return;
@@ -712,7 +712,7 @@ static void draw_header(void)
     int msg = plat_ms() < ui.msg_until;
     uint32_t h = hash(hash(hash(2166136261u, proj.piece | (uint32_t)proj.par[P_ROOT] << 8 | (uint32_t)proj.pool << 12),
                            en_playing | ui.dirty << 4 | (uint32_t)msg << 5 | (uint32_t)en_ext << 6 | (uint32_t)proj.par[P_MODE] << 8),
-                      (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) |
+                      (uint32_t)proj.par[P_TEMPO] | ((uint32_t)galun_trk_sample(galun_get_trk()) << 16) | ((uint32_t)ui.view << 20) | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) |
                       (uint32_t)(batt() + 1) << 24);
     if (msg)
         h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
@@ -762,13 +762,12 @@ static void draw_header(void)
             for (j = 0; j < 5; j++)
                 cv_rect(x + 2 + j, 9 + j, 1, 11 - 2 * j, K_DIM);
         }
-        w = text_w(&FONT_B, "GALUN") + 12;   /* the piece, in a coral tag */
-        cv_round(4, 4, w, 20, 6, K_TEXT);
-        cv_text(10, 6, &FONT_B, "GALUN", K_BG);
-        {
-            int e_id = galun_trk_engine(galun_get_trk());
-            uint16_t ec = (e_id == 0) ? K_ACC : (e_id == 1 ? K_FROST : (e_id == 2 ? K_PAD : (e_id == 3 ? K_PULSE : (e_id == 4 ? K_BASS : K_FROST))));
-            if (ui.view == V_SPACE) text_c(114, 6, &FONT_B, "FX RACK", K_ACC); else text_c(114, 6, &FONT_B, galun_trk_eng_name(galun_get_trk()), ec);
+        if (ui.view == V_SPACE) {
+            cv_round(6, 4, 76, 20, 5, K_ACC);
+            cv_text(12, 6, &FONT_B, "FX RACK", K_BG);
+        } else {
+            const char *snm = galun_trk_smp_name(galun_get_trk());
+            cv_text(8, 7, &FONT_S, snm, galun_is_seq_rec() ? K_PULSE : K_TEXT);
         }
     }
     cv_blit(0, 0);
@@ -827,9 +826,9 @@ if (ui.view == V_SPACE) { static const char *const FXN[8]={"FILTER","DELAY","REV
         char l[3] = {'T', (char)('1' + t), 0};
         text_c(bx + 11, 33, &FONT_XS, l, act ? K_BG : (mut ? K_DIM : K_TEXT));
     }
-    const char *snm = galun_trk_smp_name(trk);
-    int32_t sw = text_w(&FONT_S, snm);
-    cv_text(232 - sw, 32, &FONT_S, snm, galun_is_seq_rec() ? K_PULSE : K_TEXT);
+    const char *enm = galun_trk_eng_name(trk);
+    int32_t ew = text_w(&FONT_B, enm);
+    cv_text(232 - ew, 30, &FONT_B, enm, col);
 
     /* Row 2 (y=49..115): Full-width, tall studio Waveform (224 x 66 px) */
     int32_t wx = 8, wy = 49, ww = 224, wh = 66;
@@ -1511,6 +1510,11 @@ static void speak_dump(void)
 
 void ui_init(void)
 {
+    cv_begin(240, 135, K_BG);
+    text_c(120, 44, &FONT_B, "GALUN", K_ACC);
+    text_c(120, 68, &FONT_XS, "GRANULAR LOOPER & FX", K_DIM);
+    cv_blit(0, 0);
+
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
     lcd_fill(0, 0, 240, 240, K_BG);
