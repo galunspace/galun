@@ -1502,7 +1502,7 @@ static void speak_dump(void)
 void app_splash(void)
 {
     cv_begin(240, 68, K_BG);
-    text_c(120, 38, &FONT_H, "GALUN", K_ACC);
+    text_c(120, 38, &FONT_HFONT_L, "GALUN", K_ACC);
     cv_blit(0, 0);
     cv_begin(240, 67, K_BG);
     text_c(120, 12, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
