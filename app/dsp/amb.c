@@ -315,7 +315,7 @@ void en_pool(uint32_t pool) {
 }
 
 void en_play(int on) {
-    en_playing = (uint8_t)(on ? 1 : 0);
+    en_playing = (uint8_t)(on ? 1 : 0); if (!en_playing) { active_key = -1; held_keys_mask = 0; }
     if (en_playing) {
         clock_samples = 0;
         for (int t = 0; t < NTRK; t++) { T[t].pos = 0.0f; T[t].seq_step = 0; }

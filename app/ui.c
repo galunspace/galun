@@ -301,7 +301,7 @@ static void set_mode(int m)
     proj.par[P_MODE] = (int16_t)m;
     proj.pool = EN_MODE_POOL[m];
     en_set(P_MODE, m);
-    en_pool(proj.pool);
+    en_pool(0);
     say("MODE", EN_MODE_NAME[m]);
     mark_dirty();
 }
@@ -1495,12 +1495,15 @@ static void speak_dump(void)
 
 void app_splash(void)
 {
-    cv_begin(240, 68, K_BG);
+    cv_begin(240, 60, K_BG);
     cv_blit(0, 0);
-    cv_blit(0, 67);
+    cv_blit(0, 60);
+    cv_blit(0, 120);
+    cv_blit(0, 180);
+    cv_begin(240, 68, K_BG);
     text_c(120, 4, &FONT_L, "GALUN", K_ACC);
-    text_c(120, 42, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
-    cv_blit(0, 35);
+    text_c(120, 44, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
+    cv_blit(0, 88);
 }
 
 void ui_init(void)
