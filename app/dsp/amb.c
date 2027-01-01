@@ -275,7 +275,7 @@ void en_init(void) {
     for (uint32_t i = 0; i < CHO_LEN; i++) { cho_l[i] = 0.0f; cho_r[i] = 0.0f; }
     for (uint32_t i = 0; i < DLY_LEN; i++) { dly_l[i] = 0.0f; dly_r[i] = 0.0f; }
     galun_set_trk(0);
-    en_playing = 0; en_frozen = 0;
+    en_playing = 0; en_frozen = 0; active_key = -1; held_keys_mask = 0;
 }
 
 void en_set(int param, int value) {

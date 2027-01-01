@@ -1497,12 +1497,10 @@ void app_splash(void)
 {
     cv_begin(240, 68, K_BG);
     cv_blit(0, 0);
-    cv_blit(0, 68);
-    cv_blit(0, 136);
-    cv_blit(0, 172);
+    cv_blit(0, 67);
     text_c(120, 4, &FONT_L, "GALUN", K_ACC);
-    text_c(120, 44, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
-    cv_blit(0, 88);
+    text_c(120, 42, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
+    cv_blit(0, 35);
 }
 
 void ui_init(void)
