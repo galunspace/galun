@@ -324,7 +324,6 @@ static void set_view(int v)
 
 static void button(int b)
 {
-    if (b == B_PLAY) { ui.sig[0]=0; ui.sig[1]=0; ui.sig[2]=0; break; ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return; }
 
     if (b == B_FX) {
         if (ui.view == V_SPACE) galun_fx_toggle(galun_fx_get_sel());
@@ -356,7 +355,7 @@ static void button(int b)
         en_next();
         say("NEXT CHORD", en_playing ? "ON THE BAR" : 0);
         break;
-    case B_PLAY:
+    case B_PLAY: ui.sig[0]=ui.sig[1]=ui.sig[2]=0;
         sp_tp.playing = !en_playing;
         sp_tp.play_t = plat_ms();
         if (en_playing) {
