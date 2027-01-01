@@ -145,6 +145,8 @@ void galun_trk_cycle_eng(int t, int dir) {
 int galun_trk_kval(int t, int idx) { return T[t & 3].k[idx & 3]; }
 static uint8_t FX_SEL = 0;
 static uint8_t FX_PAR[8][4] = {{50,15,0,0},{50,45,65,0},{65,60,50,0},{35,50,75,0},{40,55,50,0},{65,50,70,0},{35,50,20,0},{30,55,40,0}};
+int galun_is_playing(void) { return en_playing ? 1 : 0; }
+void galun_toggle_play(void) { en_play(!en_playing); }
 int galun_fx_get_sel(void) { return FX_SEL & 7; }
 void galun_fx_adj_sel(int d) { FX_SEL = (uint8_t)((FX_SEL + (d >= 0 ? 1 : 7)) & 7); }
 int galun_fx_get_val(int slot, int k) { return FX_PAR[slot & 7][k & 3]; }
