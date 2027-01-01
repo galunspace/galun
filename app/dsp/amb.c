@@ -398,7 +398,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             }
 
             const galun_sample_meta_t *m = &GALUN_META[tr->sample % GALUN_NUM_SAMPLES];
-            float sr_ratio = (float)m->sr * (0.81f / 44100.0f);
+            float sr_ratio = (float)m->sr * (1.0f / 44100.0f);
             float sync_mult = (tr->sync < 2 && m->bpm > 10.0f) ? (bpm / m->bpm) : 1.0f;
             float pitch_mult = fm_exp2f(((float)tr->pitch_semi + (float)tr->pitch_cents * 0.01f + (float)P[P_BOCT] * 12.0f) * (1.0f / 12.0f));
 

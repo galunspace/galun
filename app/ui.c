@@ -1514,7 +1514,7 @@ void ui_init(void)
     ui.touched = -1;
     lcd_fill(0, 0, 240, 240, K_BG);
     if (!en_playing)
-        en_play(1);                              /* it grows from the start */
+        en_play(0);                              /* it grows from the start */
     sp_tp.playing = 1;
     sp_tp.play_t = plat_ms();
 }
