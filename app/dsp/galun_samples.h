@@ -3,11 +3,11 @@
 #define GALUN_NUM_SAMPLES 5
 typedef struct { const char *name; uint32_t offset; uint32_t num_samples; uint16_t sr; float bpm; } galun_sample_meta_t;
 static const galun_sample_meta_t GALUN_META[GALUN_NUM_SAMPLES] = {
-    {"forms_beat_108,5", 0u, 24868u, 11243u, 108.50f},
-    {"meatsmellmeat_be", 37302u, 38552u, 11243u, 70.00f},
-    {"elektron_arp_106", 95130u, 25454u, 11243u, 106.00f},
-    {"milkshake_osnova", 133311u, 71954u, 11243u, 150.00f},
-    {"angel_melody_106", 241242u, 129294u, 11243u, 106.00f},
+    {"forms_beat_108,5bpmFX", 0u, 24868u, 11243u, 108.50f},
+    {"meatsmellmeat_beat_70bpm", 37302u, 38552u, 11243u, 70.00f},
+    {"elektron_arp_106bpm", 95130u, 25454u, 11243u, 106.00f},
+    {"milkshake_osnova_150bpm", 133311u, 71954u, 11243u, 150.00f},
+    {"angel_melody_106bpm", 241242u, 129294u, 11243u, 106.00f},
 };
 static const uint8_t GALUN_WAVE[GALUN_NUM_SAMPLES][128] = {
     {17,13,8,7,6,6,6,6,5,6,6,5,5,5,5,4,4,4,6,4,5,4,5,16,5,5,7,6,5,7,5,4,4,5,5,5,4,4,4,4,4,4,4,4,4,4,5,15,6,5,5,7,6,5,5,5,5,5,4,5,5,5,4,4,5,6,7,7,12,9,15,12,11,11,8,5,3,2,1,1,1,1,18,10,15,15,12,10,9,6,5,4,13,4,1,1,18,18,8,5,1,1,1,1,3,12,17,16,12,10,9,10,7,7,10,7,7,8,9,9,7,6,4,2,1,1,1,0},

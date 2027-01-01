@@ -257,12 +257,12 @@ static int32_t accel(int role, int32_t s, int range)
 
 static void turn(int role, int k, int32_t e)
 {
-    if (ui.view == V_SPACE && role >= 0 && role < 4) {
+    if (ui.view == V_SPACE && role >= EN_K1 && role <= EN_K1 + 3) {
         if (!e) return;
         int slot = galun_fx_get_sel();
         int step = accel(role, e, 100);
-        galun_fx_set_val(slot, role, galun_fx_get_val(slot, role) + step);
-        ui.touched = (int8_t)role; ui.touch_until = plat_ms() + 1200u;
+        int idx = role - EN_K1; galun_fx_set_val(slot, idx, galun_fx_get_val(slot, idx) + step);
+        ui.touched = (int8_t)(role - EN_K1); ui.touch_until = plat_ms() + 1200u;
         ui.sig[1] = 0; ui.sig[2] = 0;
         return;
     }
@@ -767,7 +767,7 @@ static void draw_header(void)
             cv_text(12, 6, &FONT_B, "FX RACK", K_BG);
         } else {
             const char *snm = galun_trk_smp_name(galun_get_trk());
-            cv_text(8, 7, &FONT_S, snm, galun_is_seq_rec() ? K_PULSE : K_TEXT);
+            cv_text(6, 8, &FONT_XS, snm, galun_is_seq_rec() ? K_PULSE : K_TEXT);
         }
     }
     cv_blit(0, 0);
