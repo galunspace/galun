@@ -324,7 +324,7 @@ static void set_view(int v)
 
 static void button(int b)
 {
-    if (b == B_PLAY) { en_playing = !en_playing; en_set(P_PLAY, en_playing); ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return; }
+    if (b == B_PLAY) { proj.par[P_PLAY] = !proj.par[P_PLAY]; en_set(P_PLAY, proj.par[P_PLAY]); ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return; }
 
     if (b == B_FX) {
         if (ui.view == V_SPACE) galun_fx_toggle(galun_fx_get_sel());
