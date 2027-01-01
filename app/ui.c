@@ -1502,12 +1502,11 @@ static void speak_dump(void)
 void app_splash(void)
 {
     cv_begin(240, 68, K_BG);
-    text_c(120, 44, &FONT_B, "GALUN", K_ACC);
+    text_c(120, 38, &FONT_H, "GALUN", K_ACC);
     cv_blit(0, 0);
     cv_begin(240, 67, K_BG);
-    text_c(120, 4, &FONT_XS, "GRANULAR LOOPER & FX", K_DIM);
+    text_c(120, 12, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
     cv_blit(0, 68);
-    { uint32_t t0 = plat_ms(); while ((uint32_t)(plat_ms() - t0) < 1200u) {} }
 }
 
 void ui_init(void)
