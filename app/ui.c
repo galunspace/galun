@@ -359,9 +359,9 @@ static void button(int b)
         break;
     case B_PLAY:
         galun_toggle_play();
-        ui.tp_playing = (uint8_t)galun_is_playing();
+        sp_tp.playing = (uint8_t)galun_is_playing();
         ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
-        say(ui.tp_playing ? "PLAY" : "STOP", "");
+        say(sp_tp.playing ? "PLAY" : "STOP", "");
         break;
     case B_REC:
         say("FREEZE", en_frozen ? "OFF" : "ON");
@@ -1495,8 +1495,11 @@ static void speak_dump(void)
 
 void app_splash(void)
 {
-    lcd_fill(0, 0, 240, 240, K_BG);
-    cv_begin(240, 64, K_BG);
+    cv_begin(240, 68, K_BG);
+    cv_blit(0, 0);
+    cv_blit(0, 68);
+    cv_blit(0, 136);
+    cv_blit(0, 172);
     text_c(120, 4, &FONT_L, "GALUN", K_ACC);
     text_c(120, 44, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
     cv_blit(0, 88);
