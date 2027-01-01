@@ -357,17 +357,11 @@ static void button(int b)
         en_next();
         say("NEXT CHORD", en_playing ? "ON THE BAR" : 0);
         break;
-    case B_PLAY: galun_toggle_play(); ui.sig[0]=ui.sig[1]=ui.sig[2]=0; say(galun_is_playing() ? "PLAY" : "STOP", ""); break;
-        sp_tp.playing = !en_playing;
-        sp_tp.play_t = plat_ms();
-        if (en_playing) {
-            en_play(0);
-            say("STOP", 0);
-        } else {
-            en_seed(plat_ms());
-            en_play(1);
-            say("PLAY", 0);
-        }
+    case B_PLAY:
+        galun_toggle_play();
+        ui.tp_playing = (uint8_t)galun_is_playing();
+        ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0;
+        say(ui.tp_playing ? "PLAY" : "STOP", "");
         break;
     case B_REC:
         say("FREEZE", en_frozen ? "OFF" : "ON");
@@ -1501,12 +1495,11 @@ static void speak_dump(void)
 
 void app_splash(void)
 {
-    cv_begin(240, 68, K_BG);
-    text_c(120, 38, &FONT_L, "GALUN", K_ACC);
-    cv_blit(0, 0);
-    cv_begin(240, 67, K_BG);
-    text_c(120, 12, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
-    cv_blit(0, 68);
+    lcd_fill(0, 0, 240, 240, K_BG);
+    cv_begin(240, 64, K_BG);
+    text_c(120, 4, &FONT_L, "GALUN", K_ACC);
+    text_c(120, 44, &FONT_S, "GRANULAR  LOOPER  &  FX", K_DIM);
+    cv_blit(0, 88);
 }
 
 void ui_init(void)
