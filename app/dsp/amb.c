@@ -287,9 +287,7 @@ void en_set(int param, int value) {
 }
 
 void en_pool(uint32_t pool) {
-    static uint32_t boot_t = 0;
-    if (!boot_t) boot_t = plat_ms() ? plat_ms() : 1u;
-    if ((uint32_t)(plat_ms() - boot_t) < 600u) { active_key = -1; held_keys_mask = 0; return; }
+    if (en_bars < 110u) { active_key = -1; held_keys_mask = 0; return; }
     held_keys_mask = pool & 0x07FFFFFFu;
     int found = -1;
     for (int k = 26; k >= 0; k--) {
