@@ -221,7 +221,7 @@ static void knob_set(int k, int v)
     int lo, hi;
     if (k == K_CPU || k == K_NONE)
         return;
-    knob_range(k, &lo, &hi);
+    if (ui.view == V_SPACE || ui.view == V_GARDEN) { lo = 0; hi = 100; } else knob_range(k, &lo, &hi);
     v = v < lo ? lo : v > hi ? hi : v;
     if (v == knob_get(k))
         return;
@@ -270,7 +270,7 @@ static void turn(int role, int k, int32_t e)
     int lo, hi;
     if (!e || k == K_NONE || k == K_CPU)
         return;
-    knob_range(k, &lo, &hi);
+    if (ui.view == V_SPACE || ui.view == V_GARDEN) { lo = 0; hi = 100; } else knob_range(k, &lo, &hi);
     knob_set(k, knob_get(k) + accel(role, e, hi - lo));
 }
 
@@ -324,6 +324,8 @@ static void set_view(int v)
 
 static void button(int b)
 {
+    if (b == B_PLAY) { en_playing = !en_playing; en_set(P_PLAY, en_playing); ui.sig[0] = 0; ui.sig[1] = 0; ui.sig[2] = 0; return; }
+
     if (b == B_FX) {
         if (ui.view == V_SPACE) galun_fx_toggle(galun_fx_get_sel());
         else set_view(V_SPACE);
@@ -375,7 +377,7 @@ static void button(int b)
         {
             char t[8];
             en_param_text(P_BOCT, proj.par[P_BOCT], t);
-            say("BELL OCTAVE", t);
+            say("OCTAVE", t);
         }
         break;
     case B_SAVE:
@@ -1000,8 +1002,11 @@ static void draw_knobs(void)
 {
     uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8 | (uint32_t)galun_fx_get_sel() << 12 | (uint32_t)galun_fx_get_sel() << 12 | (uint32_t)galun_get_trk() << 16 | (uint32_t)galun_trk_engine(galun_get_trk()) << 20), i;
     int now_touch = plat_ms() < ui.touch_until;
-    for (i = 0; i < 4; i++)
-        h = hash(h, (uint32_t)knob_get(VIEW_KNOB[ui.view][i]));
+    for (i = 0; i < 4; i++) {
+        uint32_t kv = (ui.view == V_SPACE) ? (uint32_t)galun_fx_get_val(galun_fx_get_sel(), (int)i)
+                    : (ui.view == V_GARDEN ? (uint32_t)galun_trk_kval(galun_get_trk(), (int)i) : (uint32_t)knob_get(VIEW_KNOB[ui.view][i]));
+        h = hash(h, kv);
+    }
     h = hash(h, (uint32_t)now_touch);
     if (h == ui.sig[2])
         return;
@@ -1029,7 +1034,7 @@ static void draw_knobs(void)
             cv_rect(x, 16, 1, 46, K_LINE);
         if (hot)
             cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
-        knob_range(k, &lo, &hi);
+        if (ui.view == V_SPACE || ui.view == V_GARDEN) { lo = 0; hi = 100; } else knob_range(k, &lo, &hi);
         v = (ui.view == V_GARDEN) ? galun_trk_kval(galun_get_trk(), (int)i) : (ui.view == V_SPACE ? galun_fx_get_val(galun_fx_get_sel(), (int)i) : knob_get(k));
         caps(t, (ui.view == V_GARDEN ? (((const char*[6][4]){{"POS","SIZE","DENS","SPRAY"},{"POS","TIME","SMTH","SHIM"},{"STRT","LEN","SPD","WOW"},{"SLCE","PROB","DEC","STUT"},{"RATE","DPTH","BRAKE","WARM"},{"FORM","HARM","DETN","BODY"}})[galun_trk_engine(galun_get_trk())][i]) : (ui.view == V_SPACE ? (((const char*[8][4]){{"FREQ","RESO","TYPE","MIX"},{"TIME","FDBK","TONE","MIX"},{"SIZE","DEC","DAMP","MIX"},{"RATE","DPTH","WIDE","MIX"},{"DRIV","WARM","PUNCH","MIX"},{"BITS","RATE","TONE","MIX"},{"FREQ","WAVE","SHFT","MIX"},{"RATE","DPTH","FDBK","MIX"}})[galun_fx_get_sel()][i]) : (ui.view == V_SPACE ? (((const char*[8][4]){{"FREQ","RESO","TYPE","MIX"},{"TIME","FDBK","TONE","MIX"},{"SIZE","DEC","DAMP","MIX"},{"RATE","DPTH","WIDE","MIX"},{"DRIV","WARM","PUNCH","MIX"},{"BITS","RATE","TONE","MIX"},{"FREQ","WAVE","SHFT","MIX"},{"RATE","DPTH","FDBK","MIX"}})[galun_fx_get_sel()][i]) : KNOB_LABEL[ui.view][i]))), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
@@ -1413,7 +1418,7 @@ static void speak_dump(void)
         sp_print("SCREEN", sp_buf);
         for (i = 0; i < 4; i++) {
             int k = VIEW_KNOB[v][i];
-            knob_range(k, &lo, &hi);
+            if (ui.view == V_SPACE || ui.view == V_GARDEN) { lo = 0; hi = 100; } else knob_range(k, &lo, &hi);
             for (x = lo; x <= hi; x++) {
                 if (k < P_NPARAMS)
                     proj.par[k] = (int16_t)x;
@@ -1484,7 +1489,7 @@ static void speak_dump(void)
     for (x = -2; x <= 2; x++) {
         char o[8];
         en_param_text(P_BOCT, x, o);
-        msg_text("BELL OCTAVE", o, t);
+        msg_text("OCTAVE", o, t);
         sp_print("MSG", t);
     }
     for (x = 30; x <= 120; x += 45) {
@@ -1514,6 +1519,7 @@ void ui_init(void)
     text_c(120, 44, &FONT_B, "GALUN", K_ACC);
     text_c(120, 68, &FONT_XS, "GRANULAR LOOPER & FX", K_DIM);
     cv_blit(0, 0);
+    { uint32_t t0 = plat_ms(); while ((uint32_t)(plat_ms() - t0) < 1200u) {} }
 
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
