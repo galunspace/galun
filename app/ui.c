@@ -1,3 +1,5 @@
+extern int galun_is_playing(void);
+extern void galun_toggle_play(void);
 extern void galun_fx_toggle(int slot);
 extern int galun_fx_get_sel(void);
 extern void galun_fx_adj_sel(int d);
@@ -355,7 +357,7 @@ static void button(int b)
         en_next();
         say("NEXT CHORD", en_playing ? "ON THE BAR" : 0);
         break;
-    case B_PLAY: ui.sig[0]=ui.sig[1]=ui.sig[2]=0;
+    case B_PLAY: galun_toggle_play(); ui.sig[0]=ui.sig[1]=ui.sig[2]=0; say(galun_is_playing() ? "PLAY" : "STOP", ""); break;
         sp_tp.playing = !en_playing;
         sp_tp.play_t = plat_ms();
         if (en_playing) {
@@ -1497,7 +1499,7 @@ static void speak_dump(void)
 }
 #endif
 
-void ui_init(void)
+void app_splash(void)
 {
     cv_begin(240, 68, K_BG);
     text_c(120, 44, &FONT_B, "GALUN", K_ACC);
@@ -1506,6 +1508,11 @@ void ui_init(void)
     text_c(120, 4, &FONT_XS, "GRANULAR LOOPER & FX", K_DIM);
     cv_blit(0, 68);
     { uint32_t t0 = plat_ms(); while ((uint32_t)(plat_ms() - t0) < 1200u) {} }
+}
+
+void ui_init(void)
+{
+
 
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;

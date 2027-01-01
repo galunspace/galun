@@ -82,7 +82,7 @@ static uint32_t dly_wr = 0;
 static float lp_l = 0.0f, lp_r = 0.0f, hp_l = 0.0f, hp_r = 0.0f;
 static float ring_phase = 0.0f, fx_lfo_phase = 0.0f;
 
-volatile uint8_t en_playing = 1, en_frozen = 0, en_ext = 0;
+volatile uint8_t en_playing = 0, en_frozen = 0, en_ext = 0;
 volatile uint8_t en_chord[EN_NPAD] = {60, 64, 67, 71};
 volatile uint8_t en_chord_root = 0, en_chord_n = 4, en_pulse_rest = 0;
 volatile float en_drift = 0.0f, en_pad_level = 0.0f, en_bass_level = 0.0f, en_arc = 0.0f;
@@ -273,7 +273,7 @@ void en_init(void) {
     for (uint32_t i = 0; i < CHO_LEN; i++) { cho_l[i] = 0.0f; cho_r[i] = 0.0f; }
     for (uint32_t i = 0; i < DLY_LEN; i++) { dly_l[i] = 0.0f; dly_r[i] = 0.0f; }
     galun_set_trk(0);
-    en_playing = 1; en_frozen = 0;
+    en_playing = 0; en_frozen = 0;
 }
 
 void en_set(int param, int value) {
