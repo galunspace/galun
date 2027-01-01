@@ -221,7 +221,7 @@ static void knob_set(int k, int v)
     int lo, hi;
     if (k == K_CPU || k == K_NONE)
         return;
-    if (ui.view == V_SPACE || ui.view == V_GARDEN) { lo = 0; hi = 100; } else knob_range(k, &lo, &hi);
+    knob_range(k, &lo, &hi);
     v = v < lo ? lo : v > hi ? hi : v;
     if (v == knob_get(k))
         return;
@@ -360,11 +360,11 @@ static void button(int b)
         sp_tp.play_t = plat_ms();
         if (en_playing) {
             en_play(0);
-            say("RESTING", 0);
+            say("STOP", 0);
         } else {
             en_seed(plat_ms());
             en_play(1);
-            say("GROWING", 0);
+            say("PLAY", 0);
         }
         break;
     case B_REC:
@@ -1029,7 +1029,7 @@ static void draw_knobs(void)
         } else if (k != K_CPU) {
             arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
         }
-    knob_text(k, t);
+    if (ui.view == V_SPACE || ui.view == V_GARDEN) itoa_u((uint32_t)v, t); else knob_text(k, t);
         text_c(cx, 50, &FONT_B, t, hot ? K_ACC : K_TEXT);
     }
     cv_blit(0, KNB_Y);
@@ -1331,7 +1331,7 @@ static void speak(void)
     }
     if (en_playing != sp_tp.playing && now - sp_tp.play_t > 150u) {   /* MIDI start / stop */
         sp_tp.playing = en_playing;
-        ann_say(en_playing ? "GROWING" : "RESTING", 0, 0);
+        ann_say(en_playing ? "PLAY" : "STOP", 0, 0);
     }
     if (en_ext != sp.ext) {                           /* a MIDI clock arrived, or stopped */
         sp.ext = en_ext;
@@ -1387,8 +1387,8 @@ static void sp_print(const char *kind, const char *t) { printf("%s\t%s\n", kind,
 static void speak_dump(void)
 {
     static const char *const MSG[][2] = {{"UPDATE MODE IN", "3.."}, {"UPDATE MODE", "CANCELLED"},
-                                         {"NEXT CHORD", "ON THE BAR"}, {"NEXT CHORD", 0}, {"RESTING", 0},
-                                         {"GROWING", 0}, {"FREEZE", "ON"}, {"FREEZE", "OFF"}, {"SAVED", 0}};
+                                         {"NEXT CHORD", "ON THE BAR"}, {"NEXT CHORD", 0}, {"STOP", 0},
+                                         {"PLAY", 0}, {"FREEZE", "ON"}, {"FREEZE", "OFF"}, {"SAVED", 0}};
     static const char *const WARN[][2] = {{"THE ROOT STAYS", "(SETUP)"}, {"3 NOTES", "AT LEAST"},
                                           {"NOT SAVED", "FLASH ERROR"}};
     project_t keep = proj;
@@ -1499,10 +1499,12 @@ static void speak_dump(void)
 
 void ui_init(void)
 {
-    cv_begin(240, 135, K_BG);
+    cv_begin(240, 68, K_BG);
     text_c(120, 44, &FONT_B, "GALUN", K_ACC);
-    text_c(120, 68, &FONT_XS, "GRANULAR LOOPER & FX", K_DIM);
     cv_blit(0, 0);
+    cv_begin(240, 67, K_BG);
+    text_c(120, 4, &FONT_XS, "GRANULAR LOOPER & FX", K_DIM);
+    cv_blit(0, 68);
     { uint32_t t0 = plat_ms(); while ((uint32_t)(plat_ms() - t0) < 1200u) {} }
 
     memset(&ui, 0, sizeof ui);
