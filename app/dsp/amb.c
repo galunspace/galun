@@ -75,7 +75,7 @@ static float cho_l[CHO_LEN], cho_r[CHO_LEN];
 static uint32_t cho_wr = 0;
 static float cho_lfo = 0.0f;
 
-#define DLY_LEN 4096u
+#define DLY_LEN 32768u
 #define DLY_MASK (DLY_LEN - 1u)
 static float dly_l[DLY_LEN], dly_r[DLY_LEN];
 static uint32_t dly_wr = 0;
@@ -565,15 +565,18 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             sum_l += sig_l * v_gain * (1.0f - (p_norm > 0.0f ? p_norm : 0.0f));
             sum_r += sig_r * v_gain * (1.0f + (p_norm < 0.0f ? p_norm : 0.0f));
         }
-
         if (FX_PAR[4][3] > 1) {
-            float drv = 1.0f + (float)FX_PAR[4][0] * 0.09f, pnc = 1.0f + (float)FX_PAR[4][2] * 0.015f, sm = (float)FX_PAR[4][3] * 0.01f;
-            sum_l = sum_l * (1.0f - sm) + fm_tanhf(sum_l * drv) * pnc * sm; sum_r = sum_r * (1.0f - sm) + fm_tanhf(sum_r * drv) * pnc * sm;
+            static float wm_l = 0.0f, wm_r = 0.0f;
+            float drv = 1.0f + (float)FX_PAR[4][0] * 0.09f, wrm = (float)FX_PAR[4][1] * 0.01f, pnc = 1.0f + (float)FX_PAR[4][2] * 0.015f, sm = (float)FX_PAR[4][3] * 0.01f;
+            wm_l += 0.08f * (sum_l - wm_l); wm_r += 0.08f * (sum_r - wm_r);
+            float sl = fm_tanhf((sum_l + wm_l * wrm * 1.4f) * drv) * pnc, sr = fm_tanhf((sum_r + wm_r * wrm * 1.4f) * drv) * pnc;
+            sum_l = sum_l * (1.0f - sm) + sl * sm; sum_r = sum_r * (1.0f - sm) + sr * sm;
         }
         if (FX_PAR[5][3] > 1) {
-            static uint32_t cc = 0; static float chl = 0.0f, chr = 0.0f;
+            static uint32_t cc = 0; static float chl = 0.0f, chr = 0.0f, ctl = 0.0f, ctr = 0.0f;
             if (++cc >= 1u + ((uint32_t)FX_PAR[5][1] >> 2)) { cc = 0; float q = 2.0f + (float)(100 - FX_PAR[5][0]) * 0.45f; chl = (float)((int)(sum_l * q)) / q; chr = (float)((int)(sum_r * q)) / q; }
-            float cm = (float)FX_PAR[5][3] * 0.01f; sum_l = sum_l * (1.0f - cm) + chl * cm; sum_r = sum_r * (1.0f - cm) + chr * cm;
+            float ta = 0.04f + (float)FX_PAR[5][2] * 0.009f; ctl += ta * (chl - ctl); ctr += ta * (chr - ctr);
+            float cm = (float)FX_PAR[5][3] * 0.01f; sum_l = sum_l * (1.0f - cm) + ctl * cm; sum_r = sum_r * (1.0f - cm) + ctr * cm;
         }
         if (FX_PAR[6][3] > 1) {
             ring_phase += (30.0f + (float)FX_PAR[6][0] * 18.0f) / 44100.0f; if (ring_phase >= 1.0f) ring_phase -= 1.0f;
@@ -582,29 +585,43 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
             float rm = (float)FX_PAR[6][3] * 0.01f; sum_l = sum_l * (1.0f - rm) + (sum_l * ml) * rm; sum_r = sum_r * (1.0f - rm) + (sum_r * mr) * rm;
         }
         if (FX_PAR[0][3] > 1) {
-            float fm = (float)FX_PAR[0][3] * 0.01f, fq = (float)FX_PAR[0][0] * 0.01f, al = 0.015f + fq * fq * 0.92f;
-            lp_l += al * (sum_l - lp_l); lp_r += al * (sum_r - lp_r);
-            float fl = (FX_PAR[0][2] > 50) ? (sum_l - lp_l) : lp_l, fr = (FX_PAR[0][2] > 50) ? (sum_r - lp_r) : lp_r;
+            static float bp_l = 0.0f, bp_r = 0.0f;
+            float fm = (float)FX_PAR[0][3] * 0.01f, fq = (float)FX_PAR[0][0] * 0.01f, f = 0.03f + fq * fq * 0.75f, q = 1.0f - (float)FX_PAR[0][1] * 0.0088f;
+            float hp_v_l = sum_l - lp_l - q * bp_l; bp_l += f * hp_v_l; lp_l += f * bp_l;
+            float hp_v_r = sum_r - lp_r - q * bp_r; bp_r += f * hp_v_r; lp_r += f * bp_r;
+            float fl = (FX_PAR[0][2] > 50) ? hp_v_l : lp_l, fr = (FX_PAR[0][2] > 50) ? hp_v_r : lp_r;
             sum_l = sum_l * (1.0f - fm) + fl * fm; sum_r = sum_r * (1.0f - fm) + fr * fm;
         }
         cho_l[cho_wr] = sum_l; cho_r[cho_wr] = sum_r;
         if (FX_PAR[3][3] > 1) {
             cho_lfo += (0.15f + (float)FX_PAR[3][0] * 0.05f) / 44100.0f; if (cho_lfo >= 1.0f) cho_lfo -= 1.0f;
-            uint32_t t1 = 160u + (uint32_t)((0.5f + 0.5f * fm_sinf(cho_lfo * 6.283185f)) * (80.0f + (float)FX_PAR[3][1] * 5.0f));
-            sum_l += cho_r[(cho_wr - t1) & CHO_MASK] * ((float)FX_PAR[3][3] * 0.0075f); sum_r += cho_l[(cho_wr - t1) & CHO_MASK] * ((float)FX_PAR[3][3] * 0.0075f);
+            float dp = 80.0f + (float)FX_PAR[3][1] * 5.0f, wide = (float)FX_PAR[3][2] * 0.01f;
+            float s1_v = fm_sinf(cho_lfo * 6.283185f), s2_v = s1_v * (1.0f - 2.0f * wide);
+            uint32_t t1 = 160u + (uint32_t)((0.5f + 0.5f * s1_v) * dp), t2 = 160u + (uint32_t)((0.5f + 0.5f * s2_v) * dp);
+            float cm = (float)FX_PAR[3][3] * 0.0075f; sum_l += cho_r[(cho_wr - t1) & CHO_MASK] * cm; sum_r += cho_l[(cho_wr - t2) & CHO_MASK] * cm;
         }
         if (FX_PAR[7][3] > 1) {
             fx_lfo_phase += (0.1f + (float)FX_PAR[7][0] * 0.06f) / 44100.0f; if (fx_lfo_phase >= 1.0f) fx_lfo_phase -= 1.0f;
             uint32_t ft = 18u + (uint32_t)((0.5f + 0.5f * fm_sinf(fx_lfo_phase * 6.283185f)) * (25.0f + (float)FX_PAR[7][1] * 1.8f));
-            sum_l += cho_l[(cho_wr - ft) & CHO_MASK] * ((float)FX_PAR[7][3] * 0.0075f); sum_r += cho_r[(cho_wr - ft) & CHO_MASK] * ((float)FX_PAR[7][3] * 0.0075f);
+            float fl_fb = (float)FX_PAR[7][2] * 0.0085f, flm = (float)FX_PAR[7][3] * 0.0075f;
+            float fl_l = cho_l[(cho_wr - ft) & CHO_MASK], fl_r = cho_r[(cho_wr - ft) & CHO_MASK];
+            cho_l[cho_wr] = fm_tanhf(sum_l + fl_l * fl_fb); cho_r[cho_wr] = fm_tanhf(sum_r + fl_r * fl_fb);
+            sum_l += fl_l * flm; sum_r += fl_r * flm;
         }
         cho_wr = (cho_wr + 1u) & CHO_MASK;
         if (FX_PAR[1][3] > 1 || FX_PAR[2][3] > 1) {
-            uint32_t tap = (600u + (uint32_t)FX_PAR[1][0] * 70u) & DLY_MASK, t1 = (dly_wr - tap) & DLY_MASK, t2 = (dly_wr - ((tap * 3u) >> 1)) & DLY_MASK;
-            float fb = 0.15f + (float)(FX_PAR[1][1] > FX_PAR[2][1] ? FX_PAR[1][1] : FX_PAR[2][1]) * 0.0072f;
-            dly_l[dly_wr] = fm_tanhf(sum_l + dly_r[t1] * fb); dly_r[dly_wr] = fm_tanhf(sum_r + dly_l[t2] * fb);
-            sum_l += dly_r[t1] * ((float)FX_PAR[1][3] * 0.0075f) + (dly_l[t2] + dly_r[(dly_wr - 1733u) & DLY_MASK]) * ((float)FX_PAR[2][3] * 0.0032f);
-            sum_r += dly_l[t2] * ((float)FX_PAR[1][3] * 0.0075f) + (dly_r[t1] + dly_l[(dly_wr - 2111u) & DLY_MASK]) * ((float)FX_PAR[2][3] * 0.0032f);
+            static float dl_lp_l = 0.0f, dl_lp_r = 0.0f, rv_lp_l = 0.0f, rv_lp_r = 0.0f;
+            uint32_t tap = 600u + (uint32_t)FX_PAR[1][0] * 240u;
+            uint32_t t1 = (dly_wr - tap) & DLY_MASK, t2 = (dly_wr - ((tap * 3u) >> 1)) & DLY_MASK;
+            float d_fb = 0.12f + (float)FX_PAR[1][1] * 0.0075f, d_tn = 0.05f + (float)FX_PAR[1][2] * 0.009f;
+            dl_lp_l += d_tn * (dly_r[t1] - dl_lp_l); dl_lp_r += d_tn * (dly_l[t2] - dl_lp_r);
+            float r_sz = 0.35f + (float)FX_PAR[2][0] * 0.015f, r_fb = 0.25f + (float)FX_PAR[2][1] * 0.0068f, r_dmp = 0.06f + (float)(100 - FX_PAR[2][2]) * 0.009f;
+            uint32_t rt1 = (dly_wr - (uint32_t)(1733.0f * r_sz)) & DLY_MASK, rt2 = (dly_wr - (uint32_t)(2879.0f * r_sz)) & DLY_MASK;
+            rv_lp_l += r_dmp * (dly_l[rt1] - rv_lp_l); rv_lp_r += r_dmp * (dly_r[rt2] - rv_lp_r);
+            dly_l[dly_wr] = fm_tanhf(sum_l + dl_lp_l * d_fb + rv_lp_r * r_fb * 0.5f);
+            dly_r[dly_wr] = fm_tanhf(sum_r + dl_lp_r * d_fb + rv_lp_l * r_fb * 0.5f);
+            sum_l += dl_lp_l * ((float)FX_PAR[1][3] * 0.0075f) + rv_lp_l * ((float)FX_PAR[2][3] * 0.0075f);
+            sum_r += dl_lp_r * ((float)FX_PAR[1][3] * 0.0075f) + rv_lp_r * ((float)FX_PAR[2][3] * 0.0075f);
         }
         dly_wr = (dly_wr + 1u) & DLY_MASK;
         if (sum_l > 0.99f) sum_l = 0.99f; if (sum_l < -0.99f) sum_l = -0.99f;
