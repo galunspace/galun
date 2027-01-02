@@ -75,7 +75,7 @@ static float cho_l[CHO_LEN], cho_r[CHO_LEN];
 static uint32_t cho_wr = 0;
 static float cho_lfo = 0.0f;
 
-#define DLY_LEN 32768u
+#define DLY_LEN 8192u
 #define DLY_MASK (DLY_LEN - 1u)
 static float dly_l[DLY_LEN], dly_r[DLY_LEN];
 static uint32_t dly_wr = 0;
@@ -611,7 +611,7 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12) {
         cho_wr = (cho_wr + 1u) & CHO_MASK;
         if (FX_PAR[1][3] > 1 || FX_PAR[2][3] > 1) {
             static float dl_lp_l = 0.0f, dl_lp_r = 0.0f, rv_lp_l = 0.0f, rv_lp_r = 0.0f;
-            uint32_t tap = 600u + (uint32_t)FX_PAR[1][0] * 240u;
+            uint32_t tap = 500u + (uint32_t)FX_PAR[1][0] * 74u;
             uint32_t t1 = (dly_wr - tap) & DLY_MASK, t2 = (dly_wr - ((tap * 3u) >> 1)) & DLY_MASK;
             float d_fb = 0.12f + (float)FX_PAR[1][1] * 0.0075f, d_tn = 0.05f + (float)FX_PAR[1][2] * 0.009f;
             dl_lp_l += d_tn * (dly_r[t1] - dl_lp_l); dl_lp_r += d_tn * (dly_l[t2] - dl_lp_r);
